@@ -1,0 +1,101 @@
+# ==============================================================================
+# Render Blueprint — TheOldverse Productions TV Complete OTT Ecosystem
+# Deploy via Render Dashboard -> Blueprints -> Connect vivekrautela03-lang/oldverse-tv
+# ==============================================================================
+
+services:
+  # 1. Fastify Backend API Gateway
+  - type: web
+    name: oldverse-tv-api
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm --prefix backend install && npm --prefix backend run prisma:generate && npm --prefix backend run build
+    startCommand: npm --prefix backend run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "true"
+      - key: USE_IN_MEMORY_DB
+        value: "false"
+      - key: ENABLE_DEV_EMAIL_ADAPTER
+        value: "false"
+      - key: REQUIRE_EMAIL_VERIFICATION
+        value: "false"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: STUDIO_ORIGIN
+        sync: false
+      - key: API_ORIGIN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+
+  # 2. Oldverse TV — Public Viewer Web App (Next.js)
+  - type: web
+    name: oldverse-tv-web
+    runtime: node
+    plan: starter
+    region: singapore
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: oldverse-tv-api
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: INTERNAL_API_URL
+        fromService:
+          type: web
+          name: oldverse-tv-api
+          envVarKey: RENDER_EXTERNAL_URL
+
+  # 3. Oldverse Studio — Admin CMS (Next.js)
+  - type: web
+    name: oldverse-studio-cms
+    runtime: node
+    plan: starter
+    region: singapore
+    rootDir: oldverse-studio
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: oldverse-tv-api
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: INTERNAL_API_URL
+        fromService:
+          type: web
+          name: oldverse-tv-api
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: NEXT_PUBLIC_VIEWER_URL
+        fromService:
+          type: web
+          name: oldverse-tv-web
+          envVarKey: RENDER_EXTERNAL_URL

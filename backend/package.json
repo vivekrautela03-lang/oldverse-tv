@@ -1,0 +1,40 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "dist/backend/src/server.js",
+  "type": "module",
+  "scripts": {
+    "postinstall": "prisma generate",
+    "build": "tsc",
+    "start": "node dist/backend/src/server.js",
+    "dev": "tsx watch src/server.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate deploy"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.3",
+    "@fastify/cors": "^11.3.1",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/rate-limit": "^11.2.1",
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/client": "5.22.0",
+    "@supabase/supabase-js": "^2.119.2",
+    "cloudinary": "^2.11.0",
+    "dotenv": "^18.0.8",
+    "fastify": "^5.12.7",
+    "nodemailer": "^10.1.1",
+    "pg-mem": "^3.0.14",
+    "prisma": "5.22.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@types/nodemailer": "^8.0.2",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.5"
+  }
+}

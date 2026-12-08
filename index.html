@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TheOldverse OTT - Stream Movies & Series</title>
+  <meta name="description" content="Watch TheOldverse original movies & TV shows online or stream right to your smart TV, game console, PC, Mac, mobile, tablet and more.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Inter:wght@300;400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Login and Signup Cinematic Background Screen -->
+  <div class="auth-backdrop-wrapper" aria-hidden="true">
+    <img
+      src="assets/auth-backdrop.jpg"
+      alt="TheOldverse - I Think They Call This Love"
+      class="auth-backdrop-image"
+    />
+  </div>
+
+  <!-- Live Production Application Banner -->
+  <div style="background: rgba(3, 7, 18, 0.9); border-bottom: 1px solid rgba(56, 189, 248, 0.4); text-align: center; padding: 10px; font-size: 0.875rem; color: #94A3B8; position: relative; z-index: 9999;">
+    🎬 <strong style="color: #FFF;">TheOldverse OTT Production Server</strong> is running at 
+    <a href="http://localhost:3000" style="color: #38BDF8; font-weight: 700; text-decoration: underline; margin-left: 6px;">
+      Launch http://localhost:3000 &rarr;
+    </a>
+  </div>
+
+  <!-- Header with Language Switcher & Action Buttons -->
+  <header class="netflix-header">
+    <div class="header-container">
+      <div class="header-actions">
+        <!-- Language Selector -->
+        <div class="lang-selector-wrapper">
+          <svg class="globe-icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+            <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm6.5 8a6.47 6.47 0 0 1-.9 3.27l-1.42-.71a4.98 4.98 0 0 0 .15-1.56 5 5 0 0 0-.15-1.56l1.42-.71c.57.96.9 2.07.9 3.27zM8 14.5a6.47 6.47 0 0 1-3.27-.9l.71-1.42c.48.2 1 .32 1.56.32s1.08-.12 1.56-.32l.71 1.42A6.47 6.47 0 0 1 8 14.5zm0-2a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm-6.5-4.5c0-1.2.33-2.31.9-3.27l1.42.71c-.1.5-.15 1.02-.15 1.56s.05 1.06.15 1.56l-1.42.71A6.47 6.47 0 0 1 1.5 8zM8 1.5c1.2 0 2.31.33 3.27.9l-.71 1.42c-.48-.2-1-.32-1.56-.32s-1.08.12-1.56.32l-.71-1.42c.96-.57 2.07-.9 3.27-.9z"/>
+          </svg>
+          <select id="lang-switch" class="lang-dropdown" aria-label="Select Language">
+            <option value="en" selected>English</option>
+            <option value="hi">हिन्दी</option>
+          </select>
+          <svg class="caret-icon" viewBox="0 0 10 6" width="10" height="6" fill="currentColor">
+            <path d="M0 0l5 5 5-5z"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Auth Container -->
+  <main class="main-content">
+    <div class="auth-card" id="auth-card">
+      
+      <!-- Top Navigation Tabs (Sign In / Sign Up) -->
+      <div class="auth-tabs" role="tablist" aria-label="Authentication Type">
+        <button class="tab-btn active" id="tab-signin" role="tab" aria-selected="true" aria-controls="signin-panel" data-i18n="tabSignIn">
+          Sign In
+        </button>
+        <button class="tab-btn" id="tab-signup" role="tab" aria-selected="false" aria-controls="signup-panel" data-i18n="tabSignUp">
+          Sign Up
+        </button>
+        <div class="tab-indicator" id="tab-indicator" aria-hidden="true"></div>
+      </div>
+
+      <!-- ================= SIGN IN PANEL ================= -->
+      <section class="auth-panel active" id="signin-panel" role="tabpanel" aria-labelledby="tab-signin">
+        <h1 class="auth-title" data-i18n="signInTitle">Sign In</h1>
+
+        <form id="signin-form" class="auth-form" novalidate>
+          
+          <!-- Email / Mobile Floating Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input 
+                type="text" 
+                id="signin-identifier" 
+                name="identifier" 
+                class="floating-input" 
+                placeholder=" " 
+                required 
+                autocomplete="username"
+                aria-describedby="signin-identifier-error"
+              >
+              <label for="signin-identifier" class="floating-label" data-i18n="emailOrPhone">Email or mobile number</label>
+            </div>
+            <div class="field-error" id="signin-identifier-error" role="alert" aria-live="polite">
+              <span class="error-icon" aria-hidden="true">!</span>
+              <span class="error-text" data-i18n="validEmailRequired">Please enter a valid email or phone number.</span>
+            </div>
+          </div>
+
+          <!-- Password Floating Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input 
+                type="password" 
+                id="signin-password" 
+                name="password" 
+                class="floating-input" 
+                placeholder=" " 
+                required 
+                minlength="4"
+                maxlength="60"
+                autocomplete="current-password"
+                aria-describedby="signin-password-error"
+              >
+              <label for="signin-password" class="floating-label" data-i18n="password">Password</label>
+              <button type="button" class="btn-toggle-password" aria-label="Toggle password visibility" data-target="signin-password">
+                <span class="pwd-toggle-text" data-i18n="show">SHOW</span>
+              </button>
+            </div>
+            <div class="field-error" id="signin-password-error" role="alert" aria-live="polite">
+              <span class="error-icon" aria-hidden="true">!</span>
+              <span class="error-text" data-i18n="passwordLengthError">Your password must contain between 4 and 60 characters.</span>
+            </div>
+          </div>
+
+          <!-- Sign In Submit Button -->
+          <button type="submit" class="btn-primary auth-submit-btn" id="btn-signin-submit">
+            <span class="btn-text" data-i18n="signInBtn">Sign In</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+
+          <!-- Alternative Options / Divider -->
+          <div class="auth-divider">
+            <span data-i18n="or">OR</span>
+          </div>
+
+          <button type="button" class="btn-secondary" id="btn-use-code" data-i18n="useSignInCode">
+            Use a Sign-In Code
+          </button>
+
+          <!-- Help & Remember Me -->
+          <div class="form-helpers">
+            <label class="custom-checkbox-label">
+              <input type="checkbox" id="signin-remember" checked>
+              <span class="checkbox-box" aria-hidden="true"></span>
+              <span class="checkbox-text" data-i18n="rememberMe">Remember me</span>
+            </label>
+            <a href="#" class="helper-link" id="link-forgot-pwd" data-i18n="forgotPassword">Forgot password?</a>
+          </div>
+
+        </form>
+
+        <!-- Switch to Sign Up Banner -->
+        <div class="switch-mode-box">
+          <span class="text-muted" data-i18n="newToNetflix">New to Netflix?</span>
+          <button type="button" class="text-link" id="link-switch-to-signup" data-i18n="signUpNow">Sign up now.</button>
+        </div>
+
+        <!-- Recaptcha Notice -->
+        <div class="recaptcha-notice">
+          <p class="recaptcha-text">
+            <span data-i18n="recaptchaIntro">This page is protected by Google reCAPTCHA to ensure you're not a bot.</span>
+            <button type="button" class="recaptcha-learn-more" id="btn-recaptcha-more" aria-expanded="false" data-i18n="learnMore">Learn more.</button>
+          </p>
+          <div class="recaptcha-details hidden" id="recaptcha-details">
+            <span data-i18n="recaptchaFullText">The information collected by Google reCAPTCHA is subject to the Google Privacy Policy and Terms of Service, and is used for providing, maintaining, and improving the reCAPTCHA service and for general security purposes (it is not used for personalized advertising by Google).</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SIGN UP PANEL ================= -->
+      <section class="auth-panel" id="signup-panel" role="tabpanel" aria-labelledby="tab-signup">
+        <h1 class="auth-title" data-i18n="signUpTitle">Create Account</h1>
+        <p class="auth-subtitle" data-i18n="signUpSubtitle">Unlimited movies, TV shows and more. Cancel anytime.</p>
+
+        <form id="signup-form" class="auth-form" novalidate>
+          
+          <!-- Full Name Floating Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input 
+                type="text" 
+                id="signup-name" 
+                name="name" 
+                class="floating-input" 
+                placeholder=" " 
+                required 
+                autocomplete="name"
+                aria-describedby="signup-name-error"
+              >
+              <label for="signup-name" class="floating-label" data-i18n="fullName">Full Name</label>
+            </div>
+            <div class="field-error" id="signup-name-error" role="alert" aria-live="polite">
+              <span class="error-icon" aria-hidden="true">!</span>
+              <span class="error-text" data-i18n="nameRequired">Please enter your full name.</span>
+            </div>
+          </div>
+
+          <!-- Email Floating Input -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input 
+                type="email" 
+                id="signup-email" 
+                name="email" 
+                class="floating-input" 
+                placeholder=" " 
+                required 
+                autocomplete="email"
+                aria-describedby="signup-email-error"
+              >
+              <label for="signup-email" class="floating-label" data-i18n="emailAddress">Email address</label>
+            </div>
+            <div class="field-error" id="signup-email-error" role="alert" aria-live="polite">
+              <span class="error-icon" aria-hidden="true">!</span>
+              <span class="error-text" data-i18n="validEmailRequired">Please enter a valid email address.</span>
+            </div>
+          </div>
+
+          <!-- Password Floating Input with Rules -->
+          <div class="form-group">
+            <div class="input-wrapper">
+              <input 
+                type="password" 
+                id="signup-password" 
+                name="password" 
+                class="floating-input" 
+                placeholder=" " 
+                required 
+                minlength="6"
+                maxlength="60"
+                autocomplete="new-password"
+                aria-describedby="signup-password-error signup-strength"
+              >
+              <label for="signup-password" class="floating-label" data-i18n="createPassword">Create Password</label>
+              <button type="button" class="btn-toggle-password" aria-label="Toggle password visibility" data-target="signup-password">
+                <span class="pwd-toggle-text" data-i18n="show">SHOW</span>
+              </button>
+            </div>
+
+            <!-- Real-time Password Strength Meter -->
+            <div class="password-strength-container" id="signup-strength">
+              <div class="strength-bar-track">
+                <div class="strength-bar-fill" id="strength-fill"></div>
+              </div>
+              <span class="strength-label" id="strength-text" data-i18n="pwdMinLength">Minimum 6 characters</span>
+            </div>
+
+            <div class="field-error" id="signup-password-error" role="alert" aria-live="polite">
+              <span class="error-icon" aria-hidden="true">!</span>
+              <span class="error-text" data-i18n="pwdLengthErrorSignUp">Password should be at least 6 characters.</span>
+            </div>
+          </div>
+
+          <!-- Special Offers Checkbox -->
+          <div class="form-group checkbox-group">
+            <label class="custom-checkbox-label">
+              <input type="checkbox" id="signup-offers" checked>
+              <span class="checkbox-box" aria-hidden="true"></span>
+              <span class="checkbox-text" data-i18n="specialOffers">Please do not email me Netflix special offers.</span>
+            </label>
+          </div>
+
+          <!-- Sign Up Submit Button -->
+          <button type="submit" class="btn-primary auth-submit-btn" id="btn-signup-submit">
+            <span class="btn-text" data-i18n="getStarted">Get Started &gt;</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
+
+          <!-- Plan Notice -->
+          <p class="plan-terms-notice">
+            <span data-i18n="termsNotice">By clicking "Get Started", you agree to our Terms of Use and Privacy Statement.</span>
+          </p>
+
+        </form>
+
+        <!-- Switch to Sign In Banner -->
+        <div class="switch-mode-box">
+          <span class="text-muted" data-i18n="alreadyHaveAccount">Already have an account?</span>
+          <button type="button" class="text-link" id="link-switch-to-signin" data-i18n="signInNow">Sign in now.</button>
+        </div>
+
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Notification Toast Modal -->
+  <div class="toast-notification" id="toast-notification" role="status" aria-live="assertive">
+    <div class="toast-icon" id="toast-icon">✓</div>
+    <div class="toast-content">
+      <h4 class="toast-title" id="toast-title">Success</h4>
+      <p class="toast-message" id="toast-message">Logged in successfully.</p>
+    </div>
+    <button type="button" class="toast-close" id="toast-close" aria-label="Close notification">&times;</button>
+  </div>
+
+  <!-- Help / Forgot Password Modal -->
+  <div class="modal-backdrop hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-box">
+      <button type="button" class="modal-close-btn" id="modal-close" aria-label="Close dialog">&times;</button>
+      <h2 id="modal-title" class="modal-heading" data-i18n="forgotPasswordTitle">Forgot Password or Email?</h2>
+      <p class="modal-desc" data-i18n="forgotPasswordDesc">How would you like to reset your password?</p>
+      
+      <div class="modal-radio-options">
+        <label class="radio-label">
+          <input type="radio" name="resetMethod" value="email" checked>
+          <span class="radio-dot"></span>
+          <span class="radio-text" data-i18n="resetViaEmail">Email</span>
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="resetMethod" value="sms">
+          <span class="radio-dot"></span>
+          <span class="radio-text" data-i18n="resetViaSms">Text Message (SMS)</span>
+        </label>
+      </div>
+
+      <div class="modal-input-field">
+        <input type="text" id="modal-reset-input" class="modal-text-input" placeholder="name@example.com">
+      </div>
+
+      <button type="button" class="btn-primary modal-action-btn" id="btn-send-reset" data-i18n="emailMe">
+        Email Me
+      </button>
+
+      <button type="button" class="modal-cancel-btn" id="btn-modal-cancel" data-i18n="cancel">
+        Cancel
+      </button>
+    </div>
+  </div>
+
+  <!-- Netflix Footer -->
+  <footer class="netflix-footer">
+    <div class="footer-container">
+      <p class="footer-contact">
+        <span data-i18n="questionsCall">Questions? Call</span> 
+        <a href="tel:0008009191694" class="footer-phone-link">000-800-919-1694</a>
+      </p>
+
+      <ul class="footer-links-grid">
+        <li><a href="#" data-i18n="faq">FAQ</a></li>
+        <li><a href="#" data-i18n="helpCenter">Help Centre</a></li>
+        <li><a href="#" data-i18n="termsOfUse">Terms of Use</a></li>
+        <li><a href="#" data-i18n="privacy">Privacy</a></li>
+        <li><a href="#" data-i18n="cookiePreferences">Cookie Preferences</a></li>
+        <li><a href="#" data-i18n="corporateInfo">Corporate Information</a></li>
+      </ul>
+
+      <!-- Footer Language Selector -->
+      <div class="lang-selector-wrapper footer-lang">
+        <svg class="globe-icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+          <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm6.5 8a6.47 6.47 0 0 1-.9 3.27l-1.42-.71a4.98 4.98 0 0 0 .15-1.56 5 5 0 0 0-.15-1.56l1.42-.71c.57.96.9 2.07.9 3.27zM8 14.5a6.47 6.47 0 0 1-3.27-.9l.71-1.42c.48.2 1 .32 1.56.32s1.08-.12 1.56-.32l.71 1.42A6.47 6.47 0 0 1 8 14.5zm0-2a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm-6.5-4.5c0-1.2.33-2.31.9-3.27l1.42.71c-.1.5-.15 1.02-.15 1.56s.05 1.06.15 1.56l-1.42.71A6.47 6.47 0 0 1 1.5 8zM8 1.5c1.2 0 2.31.33 3.27.9l-.71 1.42c-.48-.2-1-.32-1.56-.32s-1.08.12-1.56.32l-.71-1.42c.96-.57 2.07-.9 3.27-.9z"/>
+        </svg>
+        <select id="footer-lang-switch" class="lang-dropdown" aria-label="Select Footer Language">
+          <option value="en" selected>English</option>
+          <option value="hi">हिन्दी</option>
+        </select>
+        <svg class="caret-icon" viewBox="0 0 10 6" width="10" height="6" fill="currentColor">
+          <path d="M0 0l5 5 5-5z"/>
+        </svg>
+      </div>
+
+      <p class="footer-country">Antigravity &bull; Oldverse Productions TV</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

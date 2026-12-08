@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build outputs
+dist/
+**/dist/
+.next/
+**/.next/
+out/
+**/out/
+build/
+coverage/
+*.tsbuildinfo
+**/*.tsbuildinfo
+
+# Environment & Secrets (NEVER commit live secrets)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Local backups, scratch & runtime uploads
+.backup_verified/
+scratch/
+uploads/raw/*
+uploads/hls/*
+uploads/thumbnails/*
+!uploads/**/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+*.pid
+*.seed
+*.pid.lock

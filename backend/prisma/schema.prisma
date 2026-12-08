@@ -1,0 +1,584 @@
+// ==============================================================================
+// OLDVERSE TV & OLDVERSE STUDIO — ENTERPRISE DATABASE ARCHITECTURE
+// Comprehensive PostgreSQL Schema for OTT Ecosystem (24 Core Logical Entities)
+// ==============================================================================
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ------------------------------------------------------------------------------
+// 1. ENUMS & ACCESS CONTROL
+// ------------------------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  EDITOR
+  MODERATOR
+  OWNER
+}
+
+enum ContentType {
+  MOVIE
+  SERIES
+  SHORT_FILM
+  DOCUMENTARY
+  SPECIAL
+}
+
+enum PublishStatus {
+  DRAFT
+  IN_REVIEW
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AssetType {
+  ORIGINAL_VIDEO
+  POSTER
+  BACKDROP
+  THUMBNAIL
+  TRAILER
+  SUBTITLE
+}
+
+enum AssetStatus {
+  UPLOADING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum JobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum CuratedRowType {
+  TRENDING
+  NEW_RELEASES
+  ORIGINALS
+  TOP_10
+  GENRE
+  CUSTOM
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  FLAGGED
+}
+
+enum NotificationType {
+  ANNOUNCEMENT
+  NEW_RELEASE
+  SYSTEM
+  ALERT
+}
+
+// ------------------------------------------------------------------------------
+// 2. IDENTITY, AUTHENTICATION & SESSIONS
+// ------------------------------------------------------------------------------
+
+model User {
+  id                      String                   @id @default(uuid())
+  fullName                String
+  email                   String                   @unique
+  passwordHash            String
+  emailVerifiedAt         DateTime?
+  status                  UserStatus               @default(PENDING_VERIFICATION)
+  role                    UserRole                 @default(USER)
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+
+  sessions                Session[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  playbackProgresses      PlaybackProgress[]
+  watchEvents             WatchEvent[]
+  reviews                 Review[]
+  activityLogs            AdminActivityLog[]
+
+  @@index([email])
+  @@index([status])
+  @@index([role])
+  @@map("users")
+}
+
+model Session {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash      String    @unique
+  ipAddress      String?
+  userAgent      String?
+  expiresAt      DateTime
+  createdAt      DateTime  @default(now())
+  lastActivityAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+// ------------------------------------------------------------------------------
+// 3. CATALOGUE, METADATA & CONTENT HIERARCHY
+// ------------------------------------------------------------------------------
+
+model ContentItem {
+  id                  String             @id @default(uuid())
+  title               String
+  slug                String             @unique
+  type                ContentType        @default(MOVIE)
+  status              PublishStatus      @default(DRAFT)
+  synopsis            String             @db.Text
+  description         String             @db.Text
+  kicker              String?
+  tagline             String?
+  releaseYear         Int
+  runtimeMinutes      Int?
+  maturityRating      String             @default("U/A 13+")
+  matchScore          Int                @default(95)
+  language            String             @default("Hindi")
+  audioLanguages      String[]           @default(["Hindi"])
+  subtitleLanguages   String[]           @default(["English"])
+  isOriginal          Boolean            @default(false)
+  isFeatured          Boolean            @default(false)
+  posterUrl           String
+  backdropUrl         String
+  trailerUrl          String?
+  videoUrl            String?
+  streamType          String             @default("video/mp4")
+  castMembers         String[]           @default([])
+  crewMembers         Json?              @default("[]")
+  director            String?
+  producer            String?
+  distributionRights  String?
+  copyrightNotice     String?
+  publishedAt         DateTime?
+  scheduledPublishAt  DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  genres              ContentGenre[]
+  seasons             Season[]
+  episodes            Episode[]
+  mediaAssets         MediaAsset[]
+  heroSlides          HeroSlide[]
+  curatedRowItems     CuratedRowItem[]
+  playbackProgresses  PlaybackProgress[]
+  watchEvents         WatchEvent[]
+  reviews             Review[]
+
+  @@index([slug])
+  @@index([type])
+  @@index([status])
+  @@index([isOriginal])
+  @@index([isFeatured])
+  @@map("content_items")
+}
+
+model Genre {
+  id          String         @id @default(uuid())
+  name        String         @unique
+  slug        String         @unique
+  description String?
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+
+  contentItems ContentGenre[]
+
+  @@map("genres")
+}
+
+model ContentGenre {
+  id        String      @id @default(uuid())
+  contentId String
+  genreId   String
+  content   ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  genre     Genre       @relation(fields: [genreId], references: [id], onDelete: Cascade)
+
+  @@unique([contentId, genreId])
+  @@index([contentId])
+  @@index([genreId])
+  @@map("content_genres")
+}
+
+model Season {
+  id           String      @id @default(uuid())
+  seriesId     String
+  series       ContentItem @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  seasonNumber Int
+  title        String
+  synopsis     String?     @db.Text
+  posterUrl    String?
+  releaseYear  Int?
+  isPublished  Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  episodes     Episode[]
+
+  @@unique([seriesId, seasonNumber])
+  @@index([seriesId])
+  @@map("seasons")
+}
+
+model Episode {
+  id                  String             @id @default(uuid())
+  seasonId            String
+  seriesId            String
+  season              Season             @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  series              ContentItem        @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  episodeNumber       Int
+  title               String
+  synopsis            String             @db.Text
+  durationSeconds     Int                @default(2400)
+  videoUrl            String
+  streamType          String             @default("video/mp4")
+  thumbnailUrl        String
+  introStartSeconds   Int?
+  introEndSeconds     Int?
+  creditsStartSeconds Int?
+  isPublished         Boolean            @default(true)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  mediaAssets         MediaAsset[]
+  playbackProgresses  PlaybackProgress[]
+  watchEvents         WatchEvent[]
+
+  @@unique([seasonId, episodeNumber])
+  @@index([seriesId])
+  @@index([seasonId])
+  @@map("episodes")
+}
+
+// ------------------------------------------------------------------------------
+// 4. MEDIA PROCESSING & TRANSCODING
+// ------------------------------------------------------------------------------
+
+model MediaAsset {
+  id              String                @id @default(uuid())
+  contentId       String?
+  episodeId       String?
+  content         ContentItem?          @relation(fields: [contentId], references: [id], onDelete: SetNull)
+  episode         Episode?              @relation(fields: [episodeId], references: [id], onDelete: SetNull)
+  assetType       AssetType
+  storageKey      String
+  url             String
+  mimeType        String
+  fileSizeBytes   BigInt                @default(0)
+  checksumSha256  String?
+  status          AssetStatus           @default(UPLOADING)
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  renditions      MediaRendition[]
+  processingJobs  MediaProcessingJob[]
+
+  @@index([contentId])
+  @@index([episodeId])
+  @@index([assetType])
+  @@index([status])
+  @@map("media_assets")
+}
+
+model MediaRendition {
+  id             String     @id @default(uuid())
+  mediaAssetId   String
+  mediaAsset     MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  resolution     String     // "1080p", "720p", "480p", "360p"
+  bitrateKbps    Int
+  codec          String     @default("h264")
+  manifestUrl    String
+  segmentPattern String
+  fileSizeBytes  BigInt     @default(0)
+  createdAt      DateTime   @default(now())
+
+  @@index([mediaAssetId])
+  @@map("media_renditions")
+}
+
+model MediaProcessingJob {
+  id                String     @id @default(uuid())
+  mediaAssetId      String
+  mediaAsset        MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Cascade)
+  originalFilePath  String
+  status            JobStatus  @default(QUEUED)
+  progressPercent   Int        @default(0)
+  currentStage      String     @default("Initialized")
+  errorLog          String?    @db.Text
+  renditionsCreated Json?      @default("[]")
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@index([mediaAssetId])
+  @@index([status])
+  @@map("media_processing_jobs")
+}
+
+// ------------------------------------------------------------------------------
+// 5. HOMEPAGE CURATION & LAYOUTS
+// ------------------------------------------------------------------------------
+
+model HomepageLayout {
+  id          String    @id @default(uuid())
+  version     Int       @default(1)
+  title       String    @default("Default Layout")
+  isActive    Boolean   @default(true)
+  publishedAt DateTime?
+  updatedBy   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("homepage_layouts")
+}
+
+model HeroSlide {
+  id                  String      @id @default(uuid())
+  contentId           String
+  content             ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  kicker              String?
+  titleOverride       String?
+  tagline             String?
+  narrativeParagraphs String[]    @default([])
+  backdropOverride    String?
+  ctaText             String      @default("Play")
+  ctaUrl              String?
+  displayOrder        Int         @default(0)
+  isActive            Boolean     @default(true)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@index([contentId])
+  @@index([isActive])
+  @@map("hero_slides")
+}
+
+model CuratedRow {
+  id           String           @id @default(uuid())
+  title        String
+  rowType      CuratedRowType   @default(CUSTOM)
+  genreSlug    String?
+  displayOrder Int              @default(0)
+  isActive     Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  items        CuratedRowItem[]
+
+  @@index([rowType])
+  @@index([isActive])
+  @@map("curated_rows")
+}
+
+model CuratedRowItem {
+  id           String      @id @default(uuid())
+  curatedRowId String
+  contentId    String
+  curatedRow   CuratedRow  @relation(fields: [curatedRowId], references: [id], onDelete: Cascade)
+  content      ContentItem @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  displayOrder Int         @default(0)
+  createdAt    DateTime    @default(now())
+
+  @@unique([curatedRowId, contentId])
+  @@index([curatedRowId])
+  @@index([contentId])
+  @@map("curated_row_items")
+}
+
+// ------------------------------------------------------------------------------
+// 6. PLAYBACK, WATCH METRICS & ANALYTICS
+// ------------------------------------------------------------------------------
+
+model PlaybackProgress {
+  id                 String       @id @default(uuid())
+  userId             String
+  contentId          String
+  episodeId          String?
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content            ContentItem  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  episode            Episode?     @relation(fields: [episodeId], references: [id], onDelete: SetNull)
+  currentTimeSeconds Float        @default(0)
+  durationSeconds    Float        @default(0)
+  progressPercent    Float        @default(0)
+  isCompleted        Boolean      @default(false)
+  lastWatchedAt      DateTime     @default(now())
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  @@unique([userId, contentId, episodeId])
+  @@index([userId])
+  @@index([contentId])
+  @@index([lastWatchedAt])
+  @@map("playback_progresses")
+}
+
+model WatchEvent {
+  id                   String       @id @default(uuid())
+  userId               String?
+  contentId            String
+  episodeId            String?
+  user                 User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  content              ContentItem  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  episode              Episode?     @relation(fields: [episodeId], references: [id], onDelete: SetNull)
+  ipAddress            String?
+  userAgent            String?
+  deviceType           String       @default("Desktop")
+  watchDurationSeconds Int          @default(0)
+  isQualifiedView      Boolean      @default(false) // True if watchDurationSeconds >= 30
+  startedAt            DateTime     @default(now())
+  endedAt              DateTime?
+  createdAt            DateTime     @default(now())
+
+  @@index([userId])
+  @@index([contentId])
+  @@index([isQualifiedView])
+  @@index([createdAt])
+  @@map("watch_events")
+}
+
+// ------------------------------------------------------------------------------
+// 7. RATINGS, REVIEWS & SOCIAL ENGAGEMENT
+// ------------------------------------------------------------------------------
+
+model Review {
+  id               String       @id @default(uuid())
+  userId           String
+  contentId        String
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content          ContentItem  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  ratingValue      Int          @default(5) // 1 to 5 stars
+  reviewTitle      String?
+  reviewBody       String       @db.Text
+  status           ReviewStatus @default(PENDING)
+  moderationReason String?
+  moderatedBy      String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([userId])
+  @@index([contentId])
+  @@index([status])
+  @@map("reviews")
+}
+
+// ------------------------------------------------------------------------------
+// 8. NOTIFICATIONS & ANNOUNCEMENTS
+// ------------------------------------------------------------------------------
+
+model Notification {
+  id             String           @id @default(uuid())
+  title          String
+  message        String           @db.Text
+  targetAudience String           @default("ALL") // "ALL", "ACTIVE", "VERIFIED"
+  type           NotificationType @default(ANNOUNCEMENT)
+  isSent         Boolean          @default(false)
+  sentAt         DateTime?
+  createdAt      DateTime         @default(now())
+
+  @@index([isSent])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// ------------------------------------------------------------------------------
+// 9. AUDIT LOGS, SYSTEM SETTINGS & TELEMETRY
+// ------------------------------------------------------------------------------
+
+model SystemSetting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String   @db.Text
+  description String?
+  updatedBy   String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+model AdminActivityLog {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action       String   // e.g. "CONTENT_PUBLISH", "USER_SUSPEND", "HERO_REORDER"
+  resourceType String   // e.g. "ContentItem", "Episode", "User"
+  resourceId   String?
+  detailsJson  Json?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([resourceType])
+  @@index([createdAt])
+  @@map("admin_activity_logs")
+}
+
+// ------------------------------------------------------------------------------
+// 10. LEGAL POLICIES & COMPLIANCE CMS
+// ------------------------------------------------------------------------------
+
+model LegalPolicy {
+  id              String   @id @default(uuid())
+  slug            String   @unique // "terms-of-service", "privacy-policy", "content-moderation-policy", etc.
+  title           String
+  version         String   @default("1.0.0")
+  contentMarkdown String   @db.Text
+  isPublished     Boolean  @default(true)
+  effectiveDate   DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("legal_policies")
+}

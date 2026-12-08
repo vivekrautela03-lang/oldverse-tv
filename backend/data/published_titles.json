@@ -1,0 +1,184 @@
+[
+  {
+    "id": "ajnabee-series",
+    "title": "AJNABEE",
+    "kicker": "AN OLDVERSE ORIGINAL SERIES",
+    "backdrop": "/assets/ajnabee-hero-backdrop.jpg",
+    "matchScore": 99,
+    "maturity": "U/A 13+",
+    "durationOrSeasons": "Season 1",
+    "genres": [
+      "Romance",
+      "Slice of Life",
+      "College Drama"
+    ],
+    "badges": [
+      {
+        "text": "A LOVE STORY",
+        "isAccent": true
+      },
+      {
+        "text": "ROMANCE"
+      },
+      {
+        "text": "4K ULTRA HD"
+      },
+      {
+        "text": "COLLEGE DRAMA"
+      }
+    ],
+    "narrativeParagraphs": [
+      "They met as strangers.",
+      "They stayed for the little moments.",
+      "And somewhere between bus rides, stolen glances, and cups of chai... something began to change."
+    ],
+    "tagline": "Kabhi-kabhi, sabse khoobsurat kahaaniyaan ajnabiyon se hi shuru hoti hain.",
+    "description": "They met as strangers. They stayed for the little moments. And somewhere between bus rides, stolen glances, and cups of chai... something began to change.",
+    "isOriginal": true,
+    "videoUrl": "https://res.cloudinary.com/k43ctey2/video/upload/v1792138239/Scene-2.mp4",
+    "streamType": "video/mp4",
+    "episodes": [
+      {
+        "id": "ajn-s1e1",
+        "episodeNumber": 1,
+        "title": "Episode 1: The Bus Stop Rendezvous",
+        "duration": "42m",
+        "description": "Aarav and Meera share their first quiet conversation over cutting chai at the campus bus stop.",
+        "thumbnail": "/assets/ajnabee-hero-backdrop.jpg",
+        "videoUrl": "https://res.cloudinary.com/k43ctey2/video/upload/v1792138239/Scene-2.mp4",
+        "streamType": "video/mp4"
+      },
+      {
+        "id": "ajn-s1e2",
+        "episodeNumber": 2,
+        "title": "Episode 2: Stolen Glances & Library Notes",
+        "duration": "45m",
+        "description": "An accidental mix-up of notebooks in the central library sparks an unexpected correspondence.",
+        "thumbnail": "https://images.unsplash.com/photo-1521587760476-6c12a4b040da?w=600&auto=format&fit=crop&q=80",
+        "videoUrl": "https://res.cloudinary.com/k43ctey2/video/upload/v1792138239/Scene-2.mp4",
+        "streamType": "video/mp4"
+      },
+      {
+        "id": "ajn-s1e3",
+        "episodeNumber": 3,
+        "title": "Episode 3: The Monsoon Confession",
+        "duration": "48m",
+        "description": "Trapped beneath the auditorium awning during an unexpected downpour, unspoken truths emerge.",
+        "thumbnail": "https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=600&auto=format&fit=crop&q=80",
+        "videoUrl": "https://res.cloudinary.com/k43ctey2/video/upload/v1792138239/Scene-2.mp4",
+        "streamType": "video/mp4"
+      }
+    ]
+  },
+  {
+    "id": "kirdar-aur-khat",
+    "title": "KIRDAR AUR KHAT",
+    "kicker": "NEW OLDVERSE ORIGINAL SERIES",
+    "backdrop": "/assets/kirdar-aur-katha-backdrop.jpg",
+    "matchScore": 98,
+    "maturity": "U/A 16+",
+    "durationOrSeasons": "Season 1 Premiere",
+    "genres": [
+      "Drama",
+      "Mystery Noir",
+      "Theatrical"
+    ],
+    "badges": [
+      {
+        "text": "ORIGINAL DRAMA",
+        "isAccent": true
+      },
+      {
+        "text": "NOIR & LETTERS"
+      },
+      {
+        "text": "4K ULTRA HD"
+      },
+      {
+        "text": "INTENSE MYSTERY"
+      }
+    ],
+    "narrativeParagraphs": [
+      "Har kirdar ke paas ek aisi dastaan hoti hai jo rangmanch ke pardo ke peeche dafan reh jaati hai.",
+      "Kuch ansune khat, kuch adhure waade, aur dilon mein basi kashmakash jo panno se nikal kar zindagi ban gayi."
+    ],
+    "tagline": "Kuch khat kirdaron ke darmiyaan dafan reh gaye... aur kuch dastaan ban gaye.",
+    "description": "Har kirdar ke paas ek aisi dastaan hoti hai jo rangmanch ke pardo ke peeche dafan reh jaati hai. Kuch ansune khat, kuch adhure waade, aur dilon mein basi kashmakash jo panno se nikal kar zindagi ban gayi.",
+    "isOriginal": true,
+    "videoUrl": "https://res.cloudinary.com/k43ctey2/video/upload/v1792214481/k_k1_1.mp4",
+    "streamType": "video/mp4",
+    "episodes": [
+      {
+        "id": "kak-s1e1",
+        "episodeNumber": 1,
+        "title": "Episode 1: The Sealed Envelope",
+        "duration": "50m",
+        "description": "The first unopened letter arrives at the empty auditorium, initiating a haunting revelation.",
+        "thumbnail": "/assets/kirdar-aur-katha-backdrop.jpg",
+        "videoUrl": "https://res.cloudinary.com/k43ctey2/video/upload/v1792214481/k_k1_1.mp4",
+        "streamType": "video/mp4"
+      },
+      {
+        "id": "kak-s1e2",
+        "episodeNumber": 2,
+        "title": "Episode 2: Echoes in the Dressing Room",
+        "duration": "52m",
+        "description": "A hidden manuscript dating back twenty years sheds light on a theatrical mystery.",
+        "thumbnail": "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?w=600&auto=format&fit=crop&q=80",
+        "videoUrl": "https://res.cloudinary.com/k43ctey2/video/upload/v1792214481/k_k1_1.mp4",
+        "streamType": "video/mp4"
+      }
+    ]
+  },
+  {
+    "id": "nishaan-series",
+    "title": "NISHAAN",
+    "kicker": "NEW OLDVERSE ORIGINAL SERIES",
+    "backdrop": "/assets/nishaan-hero-backdrop.jpg",
+    "matchScore": 97,
+    "maturity": "U/A 16+",
+    "durationOrSeasons": "Season 1 Premiere",
+    "genres": [
+      "Crime Thriller",
+      "Suspense Drama",
+      "Dark Mystery"
+    ],
+    "badges": [
+      {
+        "text": "NEW SERIES",
+        "isAccent": true
+      },
+      {
+        "text": "CRIME THRILLER"
+      },
+      {
+        "text": "4K ULTRA HD"
+      },
+      {
+        "text": "PSYCHOLOGICAL"
+      }
+    ],
+    "narrativeParagraphs": [
+      "Gunaah chaahe kitna bhi gehra chhipaya jaaye,",
+      "Waqt hamesha apna ek nishaan chhod jaata hai.",
+      "Ek aisi talaash jahan har suraagh ek naye raaz aur khauf ki taraf le jaata hai."
+    ],
+    "tagline": "Har jurm apna ek nishaan chhod jaata hai... talaash hai to bas us sach ki.",
+    "description": "Gunaah chaahe kitna bhi gehra chhipaya jaaye, Waqt hamesha apna ek nishaan chhod jaata hai. Ek aisi talaash jahan har suraagh ek naye raaz aur khauf ki taraf le jaata hai.",
+    "isOriginal": true,
+    "videoUrl": "https://res.cloudinary.com/k43ctey2/video/upload/v1792218273/WhatsApp_Video_2026-10-17_at_11.46.47_AM_1.mp4",
+    "streamType": "video/mp4",
+    "episodes": [
+      {
+        "id": "nish-s1e1",
+        "episodeNumber": 1,
+        "title": "Episode 1: Midnight Evidence",
+        "duration": "46m",
+        "description": "The first clue surfaces at midnight, leaving behind an indelible mark that questions everyone.",
+        "thumbnail": "/assets/nishaan-hero-backdrop.jpg",
+        "videoUrl": "https://res.cloudinary.com/k43ctey2/video/upload/v1792218273/WhatsApp_Video_2026-10-17_at_11.46.47_AM_1.mp4",
+        "streamType": "video/mp4"
+      }
+    ]
+  }
+]
