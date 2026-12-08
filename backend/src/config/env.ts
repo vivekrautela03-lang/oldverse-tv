@@ -35,6 +35,9 @@ const envSchema = z.object({
   SUPABASE_ANON_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
 
+  // Internal Media Worker Service Binding (injected at runtime on Vercel via WORKER_URL)
+  WORKER_URL: z.string().optional(),
+
   // Cloudinary Central Media Storage (configured strictly via environment variables)
   CLOUDINARY_CLOUD_NAME: z.string().default(''),
   CLOUDINARY_API_KEY: z.string().default(''),

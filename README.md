@@ -113,7 +113,20 @@ npm run dev
 
 ## Production Deployment
 
-### Option A: One-Click Deploy on Render (`render.yaml`)
+### Option A: Single-Project Deploy on Vercel Services (`vercel.json`)
+This repository is configured at the root with [vercel.json](vercel.json) to deploy all four services in one Vercel project under a single domain:
+- `/api/*` → `backend` (Fastify)
+- `/studio` & `/studio/*` → `oldverse-studio` (Next.js, `basePath: "/studio"`)
+- `/*` → `frontend` (Next.js)
+- `worker` (Container runtime) → **internal only**, reachable from `backend` via the `WORKER_URL` service binding
+
+Test all services together locally with bindings injected:
+```bash
+vercel dev
+```
+Then deploy from the repo root (`vercel --prod`) or connect the repo in the Vercel Dashboard and set your runtime secrets (`DATABASE_URL`, `SESSION_SECRET`, `SUPABASE_*`, `CLOUDINARY_*`) — do **not** manually set `BACKEND_URL` or `WORKER_URL`, as Vercel injects those automatically via service bindings.
+
+### Option B: One-Click Deploy on Render (`render.yaml`)
 1. Open the [Render Dashboard](https://dashboard.render.com/) -> **New** -> **Blueprint**.
 2. Connect this repository (`vivekrautela03-lang/oldverse-tv`).
 3. Render automatically provisions all three services defined in `render.yaml`:

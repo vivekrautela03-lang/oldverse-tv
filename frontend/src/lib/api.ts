@@ -19,11 +19,17 @@ export interface ApiError {
   details?: Array<{ field: string; message: string }>;
 }
 
+function resolveApiUrl(endpoint: string): string {
+  if (typeof window !== 'undefined') {
+    return endpoint;
+  }
+  const rawBase = process.env.BACKEND_URL || process.env.INTERNAL_API_URL || 'http://localhost:4000';
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  return new URL(endpoint.replace(/^\//, ''), normalizedBase).toString();
+}
+
 async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const isServer = typeof window === 'undefined';
-  const baseUrl = isServer
-    ? (process.env.INTERNAL_API_URL || 'http://localhost:4000')
-    : '';
+  const url = resolveApiUrl(endpoint);
 
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -35,7 +41,7 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(`${baseUrl}${endpoint}`, {
+  const res = await fetch(url, {
     ...options,
     credentials: 'include', // Always send and accept session cookies
     headers

@@ -9,21 +9,14 @@ interface ShareModalProps {
 
 export const ShareModal: React.FC<ShareModalProps> = ({ isOpen, onClose }) => {
   const [copiedType, setCopiedType] = useState<'lan' | 'local' | null>(null);
-  const [originUrl, setOriginUrl] = useState('http://localhost:3000');
-  const [lanIpUrl, setLanIpUrl] = useState('http://10.52.53.190:3000');
+  const [originUrl, setOriginUrl] = useState('');
+  const [lanIpUrl, setLanIpUrl] = useState('');
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const port = window.location.port ? `:${window.location.port}` : '';
-      const hostname = window.location.hostname;
-      setOriginUrl(`${window.location.protocol}//${window.location.host}`);
-
-      // If already connected via IP, use current host, otherwise default to 10.52.53.190
-      if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-        setLanIpUrl(`${window.location.protocol}//${window.location.host}`);
-      } else {
-        setLanIpUrl(`http://10.52.53.190${port || ':3000'}`);
-      }
+      const currentOrigin = `${window.location.protocol}//${window.location.host}`;
+      setOriginUrl(currentOrigin);
+      setLanIpUrl(currentOrigin);
     }
   }, [isOpen]);
 

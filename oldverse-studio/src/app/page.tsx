@@ -225,7 +225,7 @@ export default function StudioPage() {
     return (
       <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#08080A' }}>
         <div style={{ textAlign: 'center' }}>
-          <img src="/assets/tov-monogram-white.png" alt="TOV" style={{ width: '48px', height: '48px', marginBottom: '16px', opacity: 0.9 }} />
+          <img src="/studio/assets/tov-monogram-white.png" alt="TOV" style={{ width: '48px', height: '48px', marginBottom: '16px', opacity: 0.9 }} />
           <p style={{ color: '#A1A1AA', fontSize: '13px', letterSpacing: '0.05em' }}>INITIALIZING OLDVERSE STUDIO...</p>
         </div>
       </div>
@@ -261,7 +261,7 @@ export default function StudioPage() {
           {/* Header */}
           <div style={{ textAlign: 'center', marginBottom: '32px' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '56px', height: '56px', borderRadius: '12px', backgroundColor: '#1A1A22', border: '1px solid #2A2A36', marginBottom: '16px' }}>
-              <img src="/assets/tov-monogram-white.png" alt="TheOldverse" style={{ width: '32px', height: '32px', objectFit: 'contain' }} />
+              <img src="/studio/assets/tov-monogram-white.png" alt="TheOldverse" style={{ width: '32px', height: '32px', objectFit: 'contain' }} />
             </div>
             <h1 style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '0.05em', color: '#FFFFFF', marginBottom: '4px' }}>
               OLDVERSE STUDIO

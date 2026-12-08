@@ -161,12 +161,15 @@ export function buildApp(): FastifyInstance {
     }
   });
 
-  // 5. Health Check Endpoint
-  app.get('/health', async () => ({
+  // 5. Health Check Endpoints (direct and under /api/* for Vercel Services rewrite)
+  const healthHandler = async () => ({
     status: 'ok',
     service: 'TheOldverse OTT Auth Service',
     timestamp: new Date().toISOString()
-  }));
+  });
+  app.get('/health', healthHandler);
+  app.get('/api/health', healthHandler);
+  app.get('/api/v1/health', healthHandler);
 
   // 6. Register Authentication, Content, Playback, and Studio Admin API Routes
   app.register(authRoutes, { prefix: '/api/v1/auth' });

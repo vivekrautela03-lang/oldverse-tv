@@ -101,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onQuickAction }) => {
 
         {/* View Public Site Link */}
         <a
-          href={`${process.env.NEXT_PUBLIC_VIEWER_URL || 'http://localhost:3000'}/home`}
+          href={process.env.NEXT_PUBLIC_VIEWER_URL ? `${process.env.NEXT_PUBLIC_VIEWER_URL.replace(/\/+$/, '')}/home` : '/home'}
           target="_blank"
           rel="noopener noreferrer"
           style={{

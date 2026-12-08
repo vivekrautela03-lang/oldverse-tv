@@ -92,7 +92,7 @@ export class ThumbnailGenerator {
       try {
         const proc = spawn(WORKER_CONFIG.FFMPEG_PATH, ['-version']);
         proc.on('error', () => resolve(false));
-        proc.on('close', (code) => resolve(code === 0));
+        proc.on('close', (code: number | null) => resolve(code === 0));
       } catch {
         resolve(false);
       }
@@ -116,7 +116,7 @@ export class ThumbnailGenerator {
       ];
 
       const proc = spawn(WORKER_CONFIG.FFMPEG_PATH, args);
-      proc.on('close', (code) => {
+      proc.on('close', (code: number | null) => {
         if (code === 0) resolve();
         else reject(new Error(`Failed to extract frame at ${timestampSeconds}s, code: ${code}`));
       });

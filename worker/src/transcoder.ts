@@ -135,7 +135,7 @@ export class HlsTranscoder {
       try {
         const proc = spawn(WORKER_CONFIG.FFMPEG_PATH, ['-version']);
         proc.on('error', () => resolve(false));
-        proc.on('close', (code) => resolve(code === 0));
+        proc.on('close', (code: number | null) => resolve(code === 0));
       } catch {
         resolve(false);
       }
@@ -171,11 +171,11 @@ export class HlsTranscoder {
       const proc = spawn(WORKER_CONFIG.FFMPEG_PATH, args);
       let stderrLog = '';
 
-      proc.stderr.on('data', (data) => {
+      proc.stderr.on('data', (data: Buffer) => {
         stderrLog += data.toString();
       });
 
-      proc.on('close', (code) => {
+      proc.on('close', (code: number | null) => {
         if (code === 0) {
           resolve();
         } else {
@@ -183,7 +183,7 @@ export class HlsTranscoder {
         }
       });
 
-      proc.on('error', (err) => reject(err));
+      proc.on('error', (err: Error) => reject(err));
     });
   }
 

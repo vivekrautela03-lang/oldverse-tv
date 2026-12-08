@@ -1,7 +1,26 @@
-import path from 'path';
-import fs from 'fs';
-import { MediaProcessingQueue, MediaJob } from '../../../worker/src/queue.js';
 import { ContentService } from './content.service.js';
+
+export interface MediaJob {
+  id: string;
+  contentId: string;
+  inputFilePath: string;
+  status: 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  progressPercent: number;
+  currentStage: string;
+  errorLog?: string;
+  transcodeResult?: Record<string, any>;
+  thumbnailResult?: Record<string, any>;
+  validationReport?: Record<string, any>;
+  createdAt: Date | string;
+  startedAt?: Date | string;
+  completedAt?: Date | string;
+}
+
+function getWorkerBaseUrl(): string | undefined {
+  const raw = process.env.WORKER_URL?.trim();
+  if (!raw) return undefined;
+  return raw.endsWith('/') ? raw : `${raw}/`;
+}
 
 export interface LegalPolicyRecord {
   id: string;
@@ -350,25 +369,86 @@ export class StudioService {
   private static reviews = [...DEFAULT_REVIEWS];
   private static notifications = [...DEFAULT_NOTIFICATIONS];
   private static watchMetrics = [...MOCK_WATCH_EVENTS];
+  private static localFallbackJobs = new Map<string, MediaJob>();
 
   // ----------------------------------------------------------------------------
-  // Media Worker Queue Integration
+  // Media Worker Queue Integration (via Vercel Service Binding WORKER_URL)
   // ----------------------------------------------------------------------------
-  public static registerMediaUpload(contentId: string, filePath: string): MediaJob {
-    const queue = MediaProcessingQueue.getInstance();
-    const job = queue.addJob(contentId, filePath);
+  public static async registerMediaUpload(contentId: string, filePath: string): Promise<MediaJob> {
+    const workerBaseUrl = getWorkerBaseUrl();
+
+    if (workerBaseUrl) {
+      const response = await fetch(new URL('jobs', workerBaseUrl), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contentId, inputFilePath: filePath })
+      });
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        throw new Error(`Worker service rejected media job (${response.status}): ${errText}`);
+      }
+
+      const data = (await response.json()) as { job: MediaJob };
+      ContentService.logActivity('Media Upload Queued', 'Administrator', `Queued video processing for "${contentId}"`, 'content');
+      return data.job;
+    }
+
+    // Local fallback when WORKER_URL binding is not configured
+    const id = `job_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const job: MediaJob = {
+      id,
+      contentId,
+      inputFilePath: filePath,
+      status: 'QUEUED',
+      progressPercent: 0,
+      currentStage: 'Queued in local processing line',
+      createdAt: new Date().toISOString()
+    };
+    this.localFallbackJobs.set(id, job);
     ContentService.logActivity('Media Upload Queued', 'Administrator', `Queued video processing for "${contentId}"`, 'content');
     return job;
   }
 
-  public static getMediaJobs(): MediaJob[] {
-    const queue = MediaProcessingQueue.getInstance();
-    return queue.getAllJobs();
+  public static async getMediaJobs(): Promise<MediaJob[]> {
+    const workerBaseUrl = getWorkerBaseUrl();
+
+    if (workerBaseUrl) {
+      try {
+        const response = await fetch(new URL('jobs', workerBaseUrl));
+        if (response.ok) {
+          const data = (await response.json()) as { jobs?: MediaJob[] };
+          return data.jobs || [];
+        }
+      } catch (err) {
+        console.warn('[StudioService] Worker service unreachable for getMediaJobs:', err);
+      }
+    }
+
+    return Array.from(this.localFallbackJobs.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
   }
 
-  public static getMediaJob(jobId: string): MediaJob | undefined {
-    const queue = MediaProcessingQueue.getInstance();
-    return queue.getJob(jobId);
+  public static async getMediaJob(jobId: string): Promise<MediaJob | undefined> {
+    const workerBaseUrl = getWorkerBaseUrl();
+
+    if (workerBaseUrl) {
+      try {
+        const response = await fetch(new URL(`jobs/${encodeURIComponent(jobId)}`, workerBaseUrl));
+        if (response.ok) {
+          const data = (await response.json()) as { job?: MediaJob };
+          return data.job;
+        }
+        if (response.status === 404) {
+          return undefined;
+        }
+      } catch (err) {
+        console.warn(`[StudioService] Worker service unreachable for getMediaJob(${jobId}):`, err);
+      }
+    }
+
+    return this.localFallbackJobs.get(jobId);
   }
 
   // ----------------------------------------------------------------------------

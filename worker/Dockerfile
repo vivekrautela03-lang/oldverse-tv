@@ -20,6 +20,8 @@ WORKDIR /app
 RUN apk add --no-cache ffmpeg
 
 ENV NODE_ENV=production
+ENV PORT=80
+ENV HOST=0.0.0.0
 ENV FFMPEG_PATH=/usr/bin/ffmpeg
 ENV FFPROBE_PATH=/usr/bin/ffprobe
 ENV MEDIA_INPUT_DIR=/data/uploads/raw
@@ -31,5 +33,7 @@ RUN mkdir -p /data/uploads/raw /data/uploads/hls /data/uploads/thumbnails
 COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
+
+EXPOSE 80
 
 CMD ["node", "dist/index.js"]

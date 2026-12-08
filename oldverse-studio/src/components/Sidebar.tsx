@@ -118,7 +118,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', overflow: 'hidden' }}>
           <img
-            src="/assets/tov-monogram-white.png"
+            src="/studio/assets/tov-monogram-white.png"
             alt="TheOldverse Monogram"
             style={{ width: '28px', height: '28px', objectFit: 'contain', flexShrink: 0 }}
           />

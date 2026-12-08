@@ -8,9 +8,17 @@ export interface SafeUser {
   createdAt: string;
 }
 
+function resolveStudioApiUrl(endpoint: string): string {
+  if (typeof window !== 'undefined') {
+    return endpoint;
+  }
+  const rawBase = process.env.BACKEND_URL || process.env.INTERNAL_API_URL || 'http://localhost:4000';
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  return new URL(endpoint.replace(/^\//, ''), normalizedBase).toString();
+}
+
 async function fetchStudioApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const isServer = typeof window === 'undefined';
-  const baseUrl = isServer ? (process.env.INTERNAL_API_URL || 'http://localhost:4000') : '';
+  const url = resolveStudioApiUrl(endpoint);
 
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -21,7 +29,7 @@ async function fetchStudioApi<T>(endpoint: string, options: RequestInit = {}): P
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(`${baseUrl}${endpoint}`, {
+  const res = await fetch(url, {
     ...options,
     credentials: 'include',
     headers

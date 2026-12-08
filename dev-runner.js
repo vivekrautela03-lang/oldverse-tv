@@ -29,7 +29,7 @@ console.log('  THEOLDVERSE PRODUCTIONS — COMPLETE OTT ECOSYSTEM');
 console.log('==========================================================');
 console.log(`  [1] Oldverse TV (Viewer Web):   http://localhost:3000`);
 console.log(`      LAN Streaming:              http://${primaryLanIp}:3000`);
-console.log(`  [2] Oldverse Studio (Admin CMS): http://localhost:3001`);
+console.log(`  [2] Oldverse Studio (Admin CMS): http://localhost:3001/studio`);
 console.log(`  [3] Backend API Gateway:        http://localhost:4000`);
 console.log('==========================================================\n');
 

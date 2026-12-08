@@ -124,7 +124,7 @@ export const adminRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const titles = ContentService.getAllTitles();
     const users = await SupabaseService.listAllUsers().catch(() => []);
     const analytics = StudioService.getAggregatedAnalytics('30d');
-    const jobs = StudioService.getMediaJobs();
+    const jobs = await StudioService.getMediaJobs();
     const telemetry = StudioService.getTelemetryStatus();
 
     const moviesCount = titles.filter((t) => !t.episodes || t.episodes.length === 0).length;
@@ -279,13 +279,13 @@ export const adminRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   // 5. Media Upload & Transcoding Worker Queue
   // ----------------------------------------------------------------------------
   app.get('/media/jobs', async (req, reply) => {
-    const jobs = StudioService.getMediaJobs();
+    const jobs = await StudioService.getMediaJobs();
     return reply.status(200).send({ success: true, jobs });
   });
 
   app.get('/media/jobs/:jobId', async (req, reply) => {
     const { jobId } = req.params as { jobId: string };
-    const job = StudioService.getMediaJob(jobId);
+    const job = await StudioService.getMediaJob(jobId);
     if (!job) {
       return reply.status(404).send({ error: 'NOT_FOUND', message: 'Job not found' });
     }
@@ -300,7 +300,7 @@ export const adminRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
 
     // Register job with worker queue
     const simulatedPath = `uploads/raw/${contentId}_${fileName}`;
-    const job = StudioService.registerMediaUpload(contentId, simulatedPath);
+    const job = await StudioService.registerMediaUpload(contentId, simulatedPath);
 
     return reply.status(200).send({
       success: true,
