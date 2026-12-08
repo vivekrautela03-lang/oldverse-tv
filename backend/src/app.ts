@@ -180,3 +180,6 @@ export function buildApp(): FastifyInstance {
 
   return app;
 }
+
+export const app = buildApp();
+export default app;
