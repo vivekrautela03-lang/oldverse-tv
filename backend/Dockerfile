@@ -1,49 +1,40 @@
 # ==============================================================================
 # Oldverse TV — Fastify Backend API Gateway (Production Dockerfile)
-# Build context: repository root (.) so shared worker queue module is included
+# Self-contained build context: backend/
 # ==============================================================================
 
-FROM node:20-alpine AS builder
+FROM node:20-slim AS builder
 WORKDIR /app
 
-# Install OpenSSL required by Prisma engines on Alpine
-RUN apk add --no-cache openssl
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 
-# Copy manifests & Prisma schema first for layer caching
-COPY backend/package*.json ./backend/
-COPY backend/prisma ./backend/prisma/
-
-WORKDIR /app/backend
+COPY package*.json ./
+COPY prisma ./prisma/
 RUN npm ci
 
-# Copy backend source
-WORKDIR /app
-COPY backend ./backend
-
-WORKDIR /app/backend
+COPY . .
 RUN npm run prisma:generate && npm run build
 
 # ------------------------------------------------------------------------------
 # Production Runtime Image
 # ------------------------------------------------------------------------------
-FROM node:20-alpine AS runner
+FROM node:20-slim AS runner
 WORKDIR /app
 
-RUN apk add --no-cache openssl
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
-ENV PORT=4000
+ENV PORT=80
 
-COPY --from=builder /app/backend/package*.json ./backend/
-COPY --from=builder /app/backend/prisma ./backend/prisma/
-COPY --from=builder /app/backend/node_modules ./backend/node_modules
-COPY --from=builder /app/backend/dist ./backend/dist
-COPY --from=builder /app/backend/data ./backend/data
+COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/prisma ./prisma/
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/data ./data
 
-WORKDIR /app/backend
-EXPOSE 4000
-
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:4000/health || exit 1
+EXPOSE 80
 
 CMD ["node", "dist/server.js"]
