@@ -131,7 +131,10 @@ export class AuthService {
     let otpLength = 8;
 
     const provisionViaAdminLink = async (fallbackReason?: string) => {
-      const { data: linkData, error: linkErr } = await adminClient.auth.admin.generateLink({
+      let linkData: any = null;
+      let linkErr: any = null;
+
+      const signupRes = await adminClient.auth.admin.generateLink({
         type: 'signup',
         email: normalizedEmail,
         password: input.password,
@@ -143,6 +146,44 @@ export class AuthService {
           }
         }
       });
+      linkData = signupRes.data;
+      linkErr = signupRes.error;
+
+      // If the email already exists in Supabase Auth but is STILL UNVERIFIED,
+      // update their password & name and issue a fresh real OTP instead of blocking signup.
+      if (linkErr && String(linkErr.message || '').toLowerCase().includes('already')) {
+        const publicRow = await SupabaseService.getPublicUserRow('', normalizedEmail);
+        let existingAuthUser: SupabaseAuthUser | null = null;
+
+        if (publicRow?.id) {
+          const { data: byId } = await adminClient.auth.admin.getUserById(publicRow.id);
+          existingAuthUser = byId?.user || null;
+        }
+        if (!existingAuthUser) {
+          const { data: pageData } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 200 });
+          existingAuthUser =
+            (pageData?.users || []).find((u) => (u.email || '').toLowerCase() === normalizedEmail) || null;
+        }
+
+        if (existingAuthUser && !existingAuthUser.email_confirmed_at) {
+          await adminClient.auth.admin.updateUserById(existingAuthUser.id, {
+            password: input.password,
+            user_metadata: {
+              ...(existingAuthUser.user_metadata || {}),
+              full_name: trimmedName,
+              fullName: trimmedName
+            }
+          });
+
+          const magicRes = await adminClient.auth.admin.generateLink({
+            type: 'magiclink',
+            email: normalizedEmail,
+            options: { redirectTo: emailRedirectTo }
+          });
+          linkData = magicRes.data;
+          linkErr = magicRes.error;
+        }
+      }
 
       if (linkErr || !linkData?.user) {
         throw mapSupabaseAuthError(
@@ -160,21 +201,21 @@ export class AuthService {
       }
 
       if (EmailService.isSmtpConfigured()) {
-        const smtpResult = await EmailService.sendSupabaseOtpEmail({
+        const sendResult = await EmailService.sendSupabaseOtpEmail({
           to: normalizedEmail,
           fullName: trimmedName,
           otp: realOtp,
           actionLink
         });
-        if (!smtpResult.sent) {
+        if (!sendResult.sent) {
           throw new AuthError(
-            `Account created, but SMTP email delivery failed: ${smtpResult.error || 'Check SMTP credentials in backend/.env.'}`,
+            `Account created, but email delivery failed: ${sendResult.error || 'Check Brevo/SMTP credentials.'}`,
             502,
             'EMAIL_DELIVERY_FAILED'
           );
         }
         emailSent = true;
-        emailProvider = 'custom-smtp';
+        emailProvider = sendResult.provider === 'brevo' ? 'brevo-api' : 'custom-smtp';
       } else {
         emailSent = false;
         emailProvider = 'supabase-dev-fallback';

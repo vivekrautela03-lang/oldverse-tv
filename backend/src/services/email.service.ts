@@ -3,7 +3,7 @@ import { env } from '../config/env.js';
 
 export interface EmailSendResult {
   sent: boolean;
-  provider: 'smtp' | 'dev-in-memory' | 'none';
+  provider: 'brevo' | 'smtp' | 'dev-in-memory' | 'none';
   error?: string;
   previewUrl?: string;
 }
@@ -204,12 +204,81 @@ export class EmailService {
   private static adapter: IEmailAdapter | null = null;
   private static smtpTransporter: Transporter | null = null;
 
+  static isBrevoConfigured(): boolean {
+    return Boolean(env.BREVO_API_KEY && env.BREVO_API_KEY.trim().length > 0);
+  }
+
   static isSmtpConfigured(): boolean {
-    return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD);
+    return this.isBrevoConfigured() || Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD);
+  }
+
+  private static resolveSender(): { name: string; email: string } {
+    const fallbackFrom = env.SMTP_FROM || '';
+    const angleMatch = fallbackFrom.match(/<([^>]+)>/);
+    const parsedEmail = angleMatch ? angleMatch[1].trim() : fallbackFrom.includes('@') ? fallbackFrom.trim() : '';
+    const email = (env.BREVO_SENDER_EMAIL || parsedEmail || env.SMTP_USER || 'no-reply@theoldverse.tv').trim();
+    const name = (env.BREVO_SENDER_NAME || 'TheOldverse OTT').trim();
+    return { name, email };
+  }
+
+  private static async sendViaBrevo(params: {
+    to: string;
+    toName?: string;
+    subject: string;
+    html: string;
+    text: string;
+  }): Promise<EmailSendResult> {
+    const apiKey = env.BREVO_API_KEY?.trim();
+    if (!apiKey) {
+      return { sent: false, provider: 'none', error: 'BREVO_API_KEY is not configured' };
+    }
+
+    const sender = this.resolveSender();
+
+    try {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': apiKey,
+          'content-type': 'application/json',
+          accept: 'application/json'
+        },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: params.to, name: params.toName || params.to.split('@')[0] }],
+          subject: params.subject,
+          htmlContent: params.html,
+          textContent: params.text
+        })
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => '');
+        let detail = errBody;
+        try {
+          const parsed = JSON.parse(errBody);
+          detail = parsed.message || errBody;
+        } catch {
+          // keep raw text
+        }
+        console.error(`[EmailService] Brevo API error (${response.status}):`, detail);
+        return {
+          sent: false,
+          provider: 'brevo',
+          error: detail || `Brevo API returned HTTP ${response.status}`
+        };
+      }
+
+      return { sent: true, provider: 'brevo' };
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Unknown Brevo network error';
+      console.error('[EmailService] Brevo request failed:', errorMsg);
+      return { sent: false, provider: 'brevo', error: errorMsg };
+    }
   }
 
   private static getSmtpTransporter(): Transporter | null {
-    if (!this.isSmtpConfigured()) return null;
+    if (!(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASSWORD)) return null;
     if (this.smtpTransporter) return this.smtpTransporter;
 
     const port = env.SMTP_PORT || 587;
@@ -226,7 +295,7 @@ export class EmailService {
   }
 
   /**
-   * Send a real branded Supabase OTP + confirmation link email via configured SMTP.
+   * Send a real branded Supabase OTP + confirmation link email via Brevo API or configured SMTP.
    */
   static async sendSupabaseOtpEmail(params: {
     to: string;
@@ -234,15 +303,6 @@ export class EmailService {
     otp: string;
     actionLink?: string;
   }): Promise<EmailSendResult> {
-    const transporter = this.getSmtpTransporter();
-    if (!transporter) {
-      return {
-        sent: false,
-        provider: 'none',
-        error: 'Custom SMTP is not configured in backend/.env'
-      };
-    }
-
     const subject = `${params.otp} is your TheOldverse OTT verification code`;
     const safeName = escapeHtml(params.fullName || 'Member');
     const safeOtp = escapeHtml(params.otp);
@@ -267,6 +327,25 @@ export class EmailService {
       params.actionLink ? `\nOr confirm using this link: ${params.actionLink}\n` : ''
     }\nIf you did not request this, you can safely ignore this email.`;
 
+    if (this.isBrevoConfigured()) {
+      return this.sendViaBrevo({
+        to: params.to,
+        toName: params.fullName,
+        subject,
+        html,
+        text
+      });
+    }
+
+    const transporter = this.getSmtpTransporter();
+    if (!transporter) {
+      return {
+        sent: false,
+        provider: 'none',
+        error: 'Neither BREVO_API_KEY nor Custom SMTP is configured'
+      };
+    }
+
     try {
       await transporter.sendMail({
         from: env.SMTP_FROM || env.SMTP_USER,
@@ -284,22 +363,13 @@ export class EmailService {
   }
 
   /**
-   * Send a real branded Supabase password recovery email via configured SMTP.
+   * Send a real branded Supabase password recovery email via Brevo API or configured SMTP.
    */
   static async sendSupabaseRecoveryEmail(params: {
     to: string;
     fullName?: string;
     actionLink: string;
   }): Promise<EmailSendResult> {
-    const transporter = this.getSmtpTransporter();
-    if (!transporter) {
-      return {
-        sent: false,
-        provider: 'none',
-        error: 'Custom SMTP is not configured in backend/.env'
-      };
-    }
-
     const subject = 'Reset your password - TheOldverse OTT';
     const safeName = escapeHtml(params.fullName || 'Member');
     const html = `
@@ -314,6 +384,25 @@ export class EmailService {
       </div>
     `;
     const text = `Hi ${params.fullName || 'Member'},\n\nReset your TheOldverse OTT password using this link:\n${params.actionLink}\n\nIf you did not request this, you can safely ignore this email.`;
+
+    if (this.isBrevoConfigured()) {
+      return this.sendViaBrevo({
+        to: params.to,
+        toName: params.fullName,
+        subject,
+        html,
+        text
+      });
+    }
+
+    const transporter = this.getSmtpTransporter();
+    if (!transporter) {
+      return {
+        sent: false,
+        provider: 'none',
+        error: 'Neither BREVO_API_KEY nor Custom SMTP is configured'
+      };
+    }
 
     try {
       await transporter.sendMail({

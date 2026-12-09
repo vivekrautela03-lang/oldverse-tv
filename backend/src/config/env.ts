@@ -16,7 +16,10 @@ const envSchema = z.object({
   SESSION_SECRET: z.string().min(32, 'SESSION_SECRET must be at least 32 characters long').default('c94d0e9f1a8b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d'),
   TRUST_PROXY: z.preprocess((val) => val === 'true' || val === '1' || val === true, z.boolean()).default(false),
 
-  // Email / SMTP
+  // Email / Brevo Transactional API & SMTP
+  BREVO_API_KEY: z.string().optional(),
+  BREVO_SENDER_EMAIL: z.string().optional(),
+  BREVO_SENDER_NAME: z.string().default('TheOldverse OTT'),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().optional(),
   SMTP_USER: z.string().optional(),
