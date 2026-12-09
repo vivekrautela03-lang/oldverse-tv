@@ -4,8 +4,6 @@
    ============================================================================ */
 
 /* Mobile-only UI helpers: hidden on desktop */
-.mobile-menu-trigger,
-.mobile-nav-drawer,
 .mobile-search-toggle-btn,
 .mobile-search-bar-panel,
 .mobile-hero-meta-strip,
@@ -23,7 +21,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     1. ULTRA-CLEAN MOBILE TOP HEADER (Menu v | Brand | Search, Bell, Profile)
+     1. ULTRA-CLEAN MOBILE TOP HEADER (Brand Logo Left | Search, Bell, Profile)
      ------------------------------------------------------------------------ */
   .netflix-top-nav {
     position: fixed !important;
@@ -36,10 +34,10 @@
     backdrop-filter: blur(16px) !important;
     -webkit-backdrop-filter: blur(16px) !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
-    display: grid !important;
-    grid-template-columns: 1fr auto 1fr !important;
+    display: flex !important;
     align-items: center !important;
-    gap: 8px !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
     z-index: 220 !important;
   }
 
@@ -48,41 +46,24 @@
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65) !important;
   }
 
-  /* Left slot: Menu v dropdown button */
+  /* Left slot: Clean Brand Logo */
   .nav-left-cluster {
-    display: contents !important;
-  }
-
-  .mobile-menu-trigger {
-    display: inline-flex !important;
-    align-items: center;
-    gap: 5px;
-    justify-self: start;
-    grid-column: 1;
-    background: transparent;
-    border: none;
-    color: #ffffff;
-    font-size: 0.92rem;
-    font-weight: 600;
-    padding: 6px 2px;
-    cursor: pointer;
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-  }
-
-  /* Center slot: Clean Brand Logo */
-  .nav-brand-logo-wrap {
-    grid-column: 2 !important;
-    justify-self: center !important;
     display: flex !important;
     align-items: center !important;
-    justify-content: center !important;
+    gap: 0 !important;
+    min-width: 0 !important;
+  }
+
+  .nav-brand-logo-wrap {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
   }
 
   .nav-brand-logo-wrap img {
-    height: 26px !important;
+    height: 29px !important;
     width: auto !important;
-    max-width: 132px !important;
+    max-width: 148px !important;
     object-fit: contain !important;
   }
 
@@ -93,11 +74,10 @@
 
   /* Right slot: Search icon, Bell, Avatar */
   .nav-right-cluster {
-    grid-column: 3 !important;
-    justify-self: end !important;
     display: flex !important;
     align-items: center !important;
     gap: 10px !important;
+    flex-shrink: 0 !important;
   }
 
   /* Hide always-expanded desktop search box; show clean search icon button */
@@ -149,46 +129,6 @@
     border-radius: 50% !important;
     font-size: 13px !important;
     border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
-  }
-
-  /* Mobile Slide-Down Menu Drawer (opened by "Menu v") */
-  .mobile-nav-drawer {
-    display: flex !important;
-    flex-direction: column;
-    position: fixed;
-    top: 54px;
-    left: 0;
-    right: 0;
-    background: rgba(6, 11, 20, 0.98);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    padding: 10px 16px 16px;
-    gap: 4px;
-    z-index: 215;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
-    animation: ovMobileDrop 0.18s ease-out;
-  }
-
-  .mobile-nav-drawer-btn {
-    width: 100%;
-    text-align: left;
-    padding: 11px 12px;
-    border-radius: 10px;
-    border: none;
-    background: transparent;
-    color: #d4d4d8;
-    font-size: 0.92rem;
-    font-weight: 600;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    cursor: pointer;
-  }
-
-  .mobile-nav-drawer-btn.active {
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
   }
 
   /* Mobile Slide-Down Search Panel */
