@@ -73,6 +73,9 @@ const rawEnvSchema = z.object({
   SUPABASE_ANON_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
 
+  // Strict Admin Portal Email Allowlist (comma-separated; defaults strictly to sole owner/admin email)
+  ADMIN_ALLOWED_EMAILS: z.string().default('vivekrautela03@gmail.com'),
+
   // Internal Media Worker Service Binding & Service-to-Service Auth
   WORKER_URL: z.string().optional(),
   WORKER_AUTH_SECRET: z.string().optional(),
@@ -114,6 +117,7 @@ export interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  ADMIN_ALLOWED_EMAILS: string;
   WORKER_URL?: string;
   WORKER_AUTH_SECRET?: string;
   UPSTASH_REDIS_REST_URL?: string;

@@ -25,6 +25,14 @@ type AdminTab =
   | 'streaming'
   | 'settings';
 
+const SOLE_ADMIN_EMAIL = 'vivekrautela03@gmail.com';
+const isAuthorizedAdminUser = (u: SafeUser | null | undefined): boolean =>
+  Boolean(
+    u &&
+      u.email.trim().toLowerCase() === SOLE_ADMIN_EMAIL &&
+      (u.role === 'ADMIN' || u.role === 'OWNER')
+  );
+
 export default function AdminPage() {
   const { setUser: setAuthUser } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
@@ -212,12 +220,7 @@ export default function AdminPage() {
     setIsLoading(true);
     try {
       const activeUser = adminUser || currentUser;
-      const isAdminRole =
-        activeUser &&
-        (activeUser.role === 'ADMIN' ||
-          activeUser.role === 'OWNER' ||
-          activeUser.role === 'EDITOR' ||
-          activeUser.role === 'MODERATOR');
+      const isAdminRole = isAuthorizedAdminUser(activeUser);
       if (isAdminRole) {
         const [statsData, titlesData, usersData, actData, setsData, heroData] = await Promise.all([
           adminApi.getStats().catch(() => null),
@@ -262,12 +265,7 @@ export default function AdminPage() {
         if (meRes?.user) {
           setCurrentUser(meRes.user);
           setAuthUser(meRes.user);
-          if (
-            meRes.user.role === 'ADMIN' ||
-            meRes.user.role === 'OWNER' ||
-            meRes.user.role === 'EDITOR' ||
-            meRes.user.role === 'MODERATOR'
-          ) {
+          if (isAuthorizedAdminUser(meRes.user)) {
             await loadDashboardData(meRes.user);
             return;
           }
@@ -539,14 +537,7 @@ export default function AdminPage() {
   // =========================================================================
   // RENDER: ADMIN AUTHENTICATION GUARD & LOGIN SCREEN
   // =========================================================================
-  if (
-    !isLoading &&
-    (!currentUser ||
-      (currentUser.role !== 'ADMIN' &&
-        currentUser.role !== 'OWNER' &&
-        currentUser.role !== 'EDITOR' &&
-        currentUser.role !== 'MODERATOR'))
-  ) {
+  if (!isLoading && !isAuthorizedAdminUser(currentUser)) {
     return (
       <div className="admin-login-screen">
         <div className="admin-ambient-glow" />
@@ -586,12 +577,8 @@ export default function AdminPage() {
             </p>
           </div>
 
-          {/* Strict RBAC Access Notice when logged in as regular USER */}
-          {currentUser &&
-            currentUser.role !== 'ADMIN' &&
-            currentUser.role !== 'OWNER' &&
-            currentUser.role !== 'EDITOR' &&
-            currentUser.role !== 'MODERATOR' && (
+          {/* Strict RBAC Access Notice when logged in as unauthorized account */}
+          {currentUser && !isAuthorizedAdminUser(currentUser) && (
             <div className="admin-login-user-banner">
               <div style={{ fontSize: '12px', color: '#FFFFFF' }}>
                 Signed in as <strong>{currentUser.email}</strong> (Role: <span className="admin-pill-badge badge-amber">{currentUser.role}</span>)
@@ -625,7 +612,7 @@ export default function AdminPage() {
                 required
                 value={adminEmail}
                 onChange={(e) => setAdminEmail(e.target.value)}
-                placeholder="admin@theoldverse.tv"
+                placeholder="vivekrautela03@gmail.com"
                 className="admin-input"
                 autoComplete="email"
               />

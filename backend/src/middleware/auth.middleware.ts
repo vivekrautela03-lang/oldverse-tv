@@ -212,3 +212,23 @@ export const ADMIN_ONLY_ROLES: UserRole[] = [
 export const OWNER_ONLY_ROLES: UserRole[] = [
   UserRole.OWNER
 ];
+
+/**
+ * Strict Admin Portal Email Allowlist.
+ * Only explicitly allowlisted administrator email(s) may log into or access
+ * /api/v1/admin/* and /api/v1/studio/* endpoints.
+ */
+export function getAllowedAdminEmails(): Set<string> {
+  const raw = env.ADMIN_ALLOWED_EMAILS || 'vivekrautela03@gmail.com';
+  return new Set(
+    raw
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+export function isAllowedAdminEmail(email?: string | null): boolean {
+  if (!email || typeof email !== 'string') return false;
+  return getAllowedAdminEmails().has(email.trim().toLowerCase());
+}

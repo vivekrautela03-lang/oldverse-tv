@@ -20,7 +20,7 @@ import {
   STUDIO_STAFF_ROLES,
   ADMIN_ONLY_ROLES,
   CONTENT_MANAGER_ROLES,
-  OWNER_ONLY_ROLES
+  isAllowedAdminEmail
 } from '../middleware/auth.middleware.js';
 import {
   AdminLoginSchema,
@@ -96,23 +96,30 @@ export const adminRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const user = await requireAuth(req, reply);
     if (!user) return; // 401/403 already sent by requireAuth
 
-    if (!STUDIO_STAFF_ROLES.includes(user.role)) {
+    if (!STUDIO_STAFF_ROLES.includes(user.role) || !isAllowedAdminEmail(user.email)) {
       return reply.status(403).send({
         error: 'FORBIDDEN',
-        message: 'Administrative privileges (OWNER, ADMIN, EDITOR, or MODERATOR) are required for OLDVERSE STUDIO.'
+        message: 'Access denied. Only the authorized administrator account may access OLDVERSE Studio.'
       });
     }
   });
 
   // ----------------------------------------------------------------------------
-  // 1. Studio Authentication Endpoints (Real Supabase Auth + Stricter Admin Rate Limits)
+  // 1. Studio Authentication Endpoints (Real Supabase Auth + Sole-Admin Allowlist)
   // ----------------------------------------------------------------------------
   app.post('/login', async (req, reply) => {
     const input = AdminLoginSchema.parse(req.body);
     const clientIp = getTrustedClientIp(req);
 
+    if (!isAllowedAdminEmail(input.email)) {
+      return reply.status(403).send({
+        error: 'FORBIDDEN',
+        message: 'Access denied: Only the authorized administrator account can sign in to the Admin Portal.'
+      });
+    }
+
     const result = await AuthService.login(input, clientIp, { isAdminPortal: true });
-    if (!STUDIO_STAFF_ROLES.includes(result.user.role)) {
+    if (!STUDIO_STAFF_ROLES.includes(result.user.role) || !isAllowedAdminEmail(result.user.email)) {
       await AuthService.logout(result.rawSessionToken).catch(() => {});
       return reply.status(403).send({
         error: 'FORBIDDEN',
@@ -401,6 +408,12 @@ export const adminRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   app.post('/users', { preHandler: [requireRole(ADMIN_ONLY_ROLES)] }, async (req, reply) => {
     const parsed = AdminCreateUserSchema.parse(req.body);
     const targetRole = normalizeUserRole(parsed.role || UserRole.USER);
+    if (targetRole !== UserRole.USER && !isAllowedAdminEmail(parsed.email)) {
+      return reply.status(403).send({
+        error: 'FORBIDDEN',
+        message: 'Administrative roles are restricted exclusively to the authorized administrator email.'
+      });
+    }
     if (targetRole === UserRole.OWNER && req.authUser?.role !== UserRole.OWNER) {
       return reply.status(403).send({ error: 'FORBIDDEN', message: 'Only an OWNER can create another OWNER account.' });
     }
@@ -446,6 +459,16 @@ export const adminRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     // ADM-02: Non-OWNER cannot modify an existing OWNER account
     if (req.authUser?.role !== UserRole.OWNER && (await isTargetOwner(id))) {
       return reply.status(403).send({ error: 'FORBIDDEN', message: 'Only an OWNER can modify another OWNER account.' });
+    }
+    // Single-Admin Policy: block assigning privileged roles to any email outside ADMIN_ALLOWED_EMAILS
+    if (targetRole !== UserRole.USER) {
+      const targetRow = await SupabaseService.getPublicUserRow(id);
+      if (targetRow?.email && !isAllowedAdminEmail(targetRow.email)) {
+        return reply.status(403).send({
+          error: 'FORBIDDEN',
+          message: 'Administrative roles are restricted exclusively to the authorized administrator email.'
+        });
+      }
     }
 
     const updated = await SupabaseService.adminUpdateUserRole(id, targetRole);
@@ -618,12 +641,12 @@ export const adminRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     return reply.status(200).send({ success: true, health });
   });
 
-  app.post('/supabase/provision-storage', { preHandler: [requireRole(OWNER_ONLY_ROLES)] }, async (_req, reply) => {
+  app.post('/supabase/provision-storage', { preHandler: [requireRole(ADMIN_ONLY_ROLES)] }, async (_req, reply) => {
     const result = await SupabaseService.ensureStorageBuckets();
     return reply.status(200).send({ success: true, result });
   });
 
-  app.get('/supabase/schema-sql', { preHandler: [requireRole(OWNER_ONLY_ROLES)] }, async (_req, reply) => {
+  app.get('/supabase/schema-sql', { preHandler: [requireRole(ADMIN_ONLY_ROLES)] }, async (_req, reply) => {
     const cwd = process.cwd();
     const candidates = [
       path.resolve(cwd, 'database', 'supabase_complete_schema.sql'),

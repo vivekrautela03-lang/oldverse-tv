@@ -32,8 +32,18 @@ const USER_B: SafeUser = {
 
 const ADMIN_USER: SafeUser = {
   id: 'usr_admin_3333',
-  fullName: 'Platform Admin',
-  email: 'admin@theoldverse.tv',
+  fullName: 'Vivek (Sole Admin)',
+  email: 'vivekrautela03@gmail.com',
+  emailVerified: true,
+  status: UserStatus.ACTIVE,
+  role: UserRole.ADMIN,
+  createdAt: new Date('2026-01-01T00:00:00Z')
+};
+
+const UNAUTHORIZED_OTHER_ADMIN: SafeUser = {
+  id: 'usr_other_admin_9999',
+  fullName: 'Other Admin Attempt',
+  email: 'other-admin@example.com',
   emailVerified: true,
   status: UserStatus.ACTIVE,
   role: UserRole.ADMIN,
@@ -42,8 +52,8 @@ const ADMIN_USER: SafeUser = {
 
 const OWNER_USER: SafeUser = {
   id: 'usr_owner_4444',
-  fullName: 'Platform Owner',
-  email: 'owner@theoldverse.tv',
+  fullName: 'Vivek Owner',
+  email: 'vivekrautela03@gmail.com',
   emailVerified: true,
   status: UserStatus.ACTIVE,
   role: UserRole.OWNER,
@@ -109,6 +119,28 @@ describe('Oldverse TV — Automated Security Verification Suite (Phase 11)', () 
       headers: { authorization: 'Bearer tok_user_a' }
     });
     expect(userList.statusCode).toBe(403);
+
+    // Non-allowlisted email attempting admin portal login is blocked (403)
+    const otherLogin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/login',
+      headers: { origin: TRUSTED_ORIGIN },
+      payload: { email: 'other-admin@example.com', password: 'SomePassword1!' }
+    });
+    expect(otherLogin.statusCode).toBe(403);
+
+    // Even if another email somehow had ADMIN role, preHandler blocks it (403)
+    vi.spyOn(AuthService, 'authenticateSession').mockResolvedValue({
+      user: UNAUTHORIZED_OTHER_ADMIN,
+      accessToken: 'tok_other_admin',
+      didRefresh: false
+    });
+    const otherAdminAccess = await app.inject({
+      method: 'GET',
+      url: '/api/v1/admin/stats',
+      headers: { authorization: 'Bearer tok_other_admin' }
+    });
+    expect(otherAdminAccess.statusCode).toBe(403);
   });
 
   // =========================================================================
