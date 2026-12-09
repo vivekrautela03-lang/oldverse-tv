@@ -26,6 +26,16 @@ export const WORKER_CONFIG = {
   OUTPUT_DIR: process.env.MEDIA_OUTPUT_DIR || path.resolve(__dirname, '../../uploads/hls'),
   THUMBNAILS_DIR: process.env.MEDIA_THUMBNAILS_DIR || path.resolve(__dirname, '../../uploads/thumbnails'),
 
+  // Service-to-service auth secret (shared strictly between backend & internal worker)
+  WORKER_AUTH_SECRET: process.env.WORKER_AUTH_SECRET || '',
+
+  // Safety limits & timeouts (SEC-04)
+  MAX_JSON_BODY_BYTES: 64 * 1024, // 64 KB
+  MAX_INPUT_FILE_BYTES: 5 * 1024 * 1024 * 1024, // 5 GB
+  FFPROBE_TIMEOUT_MS: 30_000,
+  FFMPEG_TIMEOUT_MS: 10 * 60 * 1000,
+  THUMBNAIL_TIMEOUT_MS: 60_000,
+
   // Binaries
   FFMPEG_PATH: process.env.FFMPEG_PATH || 'ffmpeg',
   FFPROBE_PATH: process.env.FFPROBE_PATH || 'ffprobe',

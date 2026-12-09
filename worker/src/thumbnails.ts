@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import { WORKER_CONFIG } from './config.js';
+import { assertSafeContentId, resolveSafeOutputDir } from './security.js';
 
 export interface ThumbnailResult {
   posterPath: string;
@@ -22,7 +23,8 @@ export class ThumbnailGenerator {
     contentId: string,
     durationSeconds: number
   ): Promise<ThumbnailResult> {
-    const outputDir = path.join(WORKER_CONFIG.THUMBNAILS_DIR, contentId);
+    const safeContentId = assertSafeContentId(contentId);
+    const outputDir = resolveSafeOutputDir(WORKER_CONFIG.THUMBNAILS_DIR, safeContentId);
     fs.mkdirSync(outputDir, { recursive: true });
 
     const posterPath = path.join(outputDir, 'poster.jpg');
@@ -108,6 +110,7 @@ export class ThumbnailGenerator {
     return new Promise((resolve, reject) => {
       const args = [
         '-y',
+        '-protocol_whitelist', 'file',
         '-ss', String(timestampSeconds),
         '-i', inputPath,
         '-vframes', '1',
@@ -115,12 +118,23 @@ export class ThumbnailGenerator {
         outputPath
       ];
 
-      const proc = spawn(WORKER_CONFIG.FFMPEG_PATH, args);
+      const proc = spawn(WORKER_CONFIG.FFMPEG_PATH, args, { shell: false });
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        proc.kill('SIGKILL');
+      }, WORKER_CONFIG.THUMBNAIL_TIMEOUT_MS);
+
       proc.on('close', (code: number | null) => {
-        if (code === 0) resolve();
+        clearTimeout(timer);
+        if (timedOut) reject(new Error('Thumbnail frame capture timed out.'));
+        else if (code === 0) resolve();
         else reject(new Error(`Failed to extract frame at ${timestampSeconds}s, code: ${code}`));
       });
-      proc.on('error', reject);
+      proc.on('error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
     });
   }
 }

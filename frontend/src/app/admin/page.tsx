@@ -212,7 +212,12 @@ export default function AdminPage() {
     setIsLoading(true);
     try {
       const activeUser = adminUser || currentUser;
-      const isAdminRole = activeUser && (activeUser.role === 'ADMIN' || activeUser.role === 'OWNER' || activeUser.role === 'EDITOR');
+      const isAdminRole =
+        activeUser &&
+        (activeUser.role === 'ADMIN' ||
+          activeUser.role === 'OWNER' ||
+          activeUser.role === 'EDITOR' ||
+          activeUser.role === 'MODERATOR');
       if (isAdminRole) {
         const [statsData, titlesData, usersData, actData, setsData, heroData] = await Promise.all([
           adminApi.getStats().catch(() => null),
@@ -257,7 +262,12 @@ export default function AdminPage() {
         if (meRes?.user) {
           setCurrentUser(meRes.user);
           setAuthUser(meRes.user);
-          if (meRes.user.role === 'ADMIN' || meRes.user.role === 'OWNER' || meRes.user.role === 'EDITOR') {
+          if (
+            meRes.user.role === 'ADMIN' ||
+            meRes.user.role === 'OWNER' ||
+            meRes.user.role === 'EDITOR' ||
+            meRes.user.role === 'MODERATOR'
+          ) {
             await loadDashboardData(meRes.user);
             return;
           }
@@ -529,7 +539,14 @@ export default function AdminPage() {
   // =========================================================================
   // RENDER: ADMIN AUTHENTICATION GUARD & LOGIN SCREEN
   // =========================================================================
-  if (!isLoading && (!currentUser || (currentUser.role !== 'ADMIN' && currentUser.role !== 'OWNER' && currentUser.role !== 'EDITOR'))) {
+  if (
+    !isLoading &&
+    (!currentUser ||
+      (currentUser.role !== 'ADMIN' &&
+        currentUser.role !== 'OWNER' &&
+        currentUser.role !== 'EDITOR' &&
+        currentUser.role !== 'MODERATOR'))
+  ) {
     return (
       <div className="admin-login-screen">
         <div className="admin-ambient-glow" />
@@ -570,7 +587,11 @@ export default function AdminPage() {
           </div>
 
           {/* Strict RBAC Access Notice when logged in as regular USER */}
-          {currentUser && currentUser.role !== 'ADMIN' && currentUser.role !== 'OWNER' && currentUser.role !== 'EDITOR' && (
+          {currentUser &&
+            currentUser.role !== 'ADMIN' &&
+            currentUser.role !== 'OWNER' &&
+            currentUser.role !== 'EDITOR' &&
+            currentUser.role !== 'MODERATOR' && (
             <div className="admin-login-user-banner">
               <div style={{ fontSize: '12px', color: '#FFFFFF' }}>
                 Signed in as <strong>{currentUser.email}</strong> (Role: <span className="admin-pill-badge badge-amber">{currentUser.role}</span>)

@@ -17,8 +17,35 @@ function resolveStudioApiUrl(endpoint: string): string {
   return new URL(endpoint.replace(/^\//, ''), normalizedBase).toString();
 }
 
+function readCsrfTokenFromCookie(): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(/(?:^|;\s*)theoldverse_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+async function ensureCsrfToken(): Promise<string | null> {
+  const existing = readCsrfTokenFromCookie();
+  if (existing && existing.length >= 32) return existing;
+  if (typeof window === 'undefined') return null;
+  try {
+    const res = await fetch('/api/v1/auth/csrf', {
+      method: 'GET',
+      credentials: 'include',
+      headers: { Accept: 'application/json' }
+    });
+    if (res.ok) {
+      const json = await res.json().catch(() => null);
+      if (json?.csrfToken) return json.csrfToken;
+    }
+  } catch {
+    // Fall through
+  }
+  return readCsrfTokenFromCookie();
+}
+
 async function fetchStudioApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const url = resolveStudioApiUrl(endpoint);
+  const method = (options.method || 'GET').toUpperCase();
 
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -27,6 +54,14 @@ async function fetchStudioApi<T>(endpoint: string, options: RequestInit = {}): P
 
   if (options.body && typeof options.body === 'string') {
     headers['Content-Type'] = 'application/json';
+  }
+
+  // SEC-02: Attach double-submit CSRF token on state-changing requests
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !headers['X-CSRF-Token']) {
+    const csrfToken = await ensureCsrfToken();
+    if (csrfToken) {
+      headers['X-CSRF-Token'] = csrfToken;
+    }
   }
 
   const res = await fetch(url, {

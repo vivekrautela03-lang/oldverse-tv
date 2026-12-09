@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import { UserRole } from '@prisma/client';
 import { env } from '../config/env.js';
@@ -11,6 +12,36 @@ declare module 'fastify' {
     authAccessToken?: string;
     authRefreshToken?: string;
   }
+}
+
+export function generateCsrfToken(): string {
+  return crypto.randomBytes(32).toString('hex');
+}
+
+export function setCsrfCookie(reply: FastifyReply, token?: string): string {
+  const isProd = env.NODE_ENV === 'production';
+  const csrfToken = token || generateCsrfToken();
+
+  // Readable by same-origin JS for double-submit X-CSRF-Token header
+  reply.setCookie(SECURITY_CONFIG.CSRF_COOKIE_NAME, csrfToken, {
+    httpOnly: false,
+    secure: isProd,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: SECURITY_CONFIG.SESSION_DURATION_SECONDS
+  });
+
+  return csrfToken;
+}
+
+export function clearCsrfCookie(reply: FastifyReply) {
+  const isProd = env.NODE_ENV === 'production';
+  reply.clearCookie(SECURITY_CONFIG.CSRF_COOKIE_NAME, {
+    httpOnly: false,
+    secure: isProd,
+    sameSite: 'lax',
+    path: '/'
+  });
 }
 
 export function setAuthCookies(
@@ -37,6 +68,9 @@ export function setAuthCookies(
       maxAge: SECURITY_CONFIG.REFRESH_DURATION_SECONDS
     });
   }
+
+  // Rotate CSRF token whenever authentication cookies are issued or rotated (SEC-02)
+  setCsrfCookie(reply);
 }
 
 export function clearAuthCookies(reply: FastifyReply) {
@@ -55,6 +89,8 @@ export function clearAuthCookies(reply: FastifyReply) {
     sameSite: 'lax',
     path: '/'
   });
+
+  clearCsrfCookie(reply);
 }
 
 export function extractAuthTokens(req: FastifyRequest): {
@@ -149,7 +185,7 @@ export function requireRole(allowedRoles: UserRole[]) {
     if (!allowedRoles.includes(user.role)) {
       return reply.status(403).send({
         error: 'FORBIDDEN',
-        message: `Access denied. Required role: ${allowedRoles.join(' or ')}. Your role: ${user.role}.`
+        message: 'Access denied. You do not have permission to perform this action.'
       });
     }
   };
@@ -171,4 +207,8 @@ export const CONTENT_MANAGER_ROLES: UserRole[] = [
 export const ADMIN_ONLY_ROLES: UserRole[] = [
   UserRole.OWNER,
   UserRole.ADMIN
+];
+
+export const OWNER_ONLY_ROLES: UserRole[] = [
+  UserRole.OWNER
 ];

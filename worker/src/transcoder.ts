@@ -2,7 +2,8 @@ import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
 import { WORKER_CONFIG, RenditionProfile } from './config.js';
-import { probeVideo, VideoMetadata } from './ffprobe.js';
+import { probeVideo } from './ffprobe.js';
+import { assertSafeContentId, resolveSafeOutputDir } from './security.js';
 
 export interface TranscodeResult {
   success: boolean;
@@ -31,7 +32,8 @@ export class HlsTranscoder {
     contentId: string,
     onProgress?: ProgressCallback
   ): Promise<TranscodeResult> {
-    const outputDir = path.join(WORKER_CONFIG.OUTPUT_DIR, contentId);
+    const safeContentId = assertSafeContentId(contentId);
+    const outputDir = resolveSafeOutputDir(WORKER_CONFIG.OUTPUT_DIR, safeContentId);
     fs.mkdirSync(outputDir, { recursive: true });
 
     onProgress?.(5, 'Validating media with FFprobe');
@@ -151,6 +153,7 @@ export class HlsTranscoder {
     return new Promise((resolve, reject) => {
       const args = [
         '-y',
+        '-protocol_whitelist', 'file',
         '-i', inputPath,
         '-vf', `scale=w=${rendition.width}:h=${rendition.height}:force_original_aspect_ratio=decrease,pad=${rendition.width}:${rendition.height}:(ow-iw)/2:(oh-ih)/2`,
         '-c:v', 'libx264',
@@ -168,22 +171,34 @@ export class HlsTranscoder {
         manifestPath
       ];
 
-      const proc = spawn(WORKER_CONFIG.FFMPEG_PATH, args);
+      const proc = spawn(WORKER_CONFIG.FFMPEG_PATH, args, { shell: false });
       let stderrLog = '';
+      let timedOut = false;
+
+      const timer = setTimeout(() => {
+        timedOut = true;
+        proc.kill('SIGKILL');
+      }, WORKER_CONFIG.FFMPEG_TIMEOUT_MS);
 
       proc.stderr.on('data', (data: Buffer) => {
-        stderrLog += data.toString();
+        stderrLog = (stderrLog + data.toString()).slice(-4000);
       });
 
       proc.on('close', (code: number | null) => {
-        if (code === 0) {
+        clearTimeout(timer);
+        if (timedOut) {
+          reject(new Error('FFmpeg transcoding timed out.'));
+        } else if (code === 0) {
           resolve();
         } else {
           reject(new Error(`FFmpeg exited with code ${code}: ${stderrLog.slice(-500)}`));
         }
       });
 
-      proc.on('error', (err: Error) => reject(err));
+      proc.on('error', (err: Error) => {
+        clearTimeout(timer);
+        reject(err);
+      });
     });
   }
 

@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import { env } from '../config/env.js';
 import { ContentService } from './content.service.js';
 
 export interface MediaJob {
@@ -17,9 +19,29 @@ export interface MediaJob {
 }
 
 function getWorkerBaseUrl(): string | undefined {
-  const raw = process.env.WORKER_URL?.trim();
+  const raw = (env.WORKER_URL || process.env.WORKER_URL)?.trim();
   if (!raw) return undefined;
   return raw.endsWith('/') ? raw : `${raw}/`;
+}
+
+/**
+ * SEC-04: Generates authenticated service-to-service headers (HMAC-SHA256 + timestamp)
+ * for all requests sent from backend to the internal media worker.
+ */
+function buildWorkerAuthHeaders(method: string, pathName: string, bodyString: string = ''): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (bodyString) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const secret = (env.WORKER_AUTH_SECRET || process.env.WORKER_AUTH_SECRET)?.trim();
+  if (secret) {
+    const timestamp = String(Date.now());
+    const payload = `${timestamp}.${method.toUpperCase()}.${pathName}.${bodyString}`;
+    const signature = crypto.createHmac('sha256', secret).update(payload).digest('hex');
+    headers['X-Worker-Timestamp'] = timestamp;
+    headers['X-Worker-Signature'] = signature;
+  }
+  return headers;
 }
 
 export interface LegalPolicyRecord {
@@ -378,15 +400,16 @@ export class StudioService {
     const workerBaseUrl = getWorkerBaseUrl();
 
     if (workerBaseUrl) {
+      const bodyString = JSON.stringify({ contentId, inputFilePath: filePath });
       const response = await fetch(new URL('jobs', workerBaseUrl), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contentId, inputFilePath: filePath })
+        headers: buildWorkerAuthHeaders('POST', '/jobs', bodyString),
+        body: bodyString,
+        signal: AbortSignal.timeout(10000)
       });
 
       if (!response.ok) {
-        const errText = await response.text().catch(() => '');
-        throw new Error(`Worker service rejected media job (${response.status}): ${errText}`);
+        throw new Error(`Worker service rejected media job (${response.status})`);
       }
 
       const data = (await response.json()) as { job: MediaJob };
@@ -415,7 +438,10 @@ export class StudioService {
 
     if (workerBaseUrl) {
       try {
-        const response = await fetch(new URL('jobs', workerBaseUrl));
+        const response = await fetch(new URL('jobs', workerBaseUrl), {
+          headers: buildWorkerAuthHeaders('GET', '/jobs'),
+          signal: AbortSignal.timeout(5000)
+        });
         if (response.ok) {
           const data = (await response.json()) as { jobs?: MediaJob[] };
           return data.jobs || [];
@@ -435,7 +461,11 @@ export class StudioService {
 
     if (workerBaseUrl) {
       try {
-        const response = await fetch(new URL(`jobs/${encodeURIComponent(jobId)}`, workerBaseUrl));
+        const encodedId = encodeURIComponent(jobId);
+        const response = await fetch(new URL(`jobs/${encodedId}`, workerBaseUrl), {
+          headers: buildWorkerAuthHeaders('GET', `/jobs/${encodedId}`),
+          signal: AbortSignal.timeout(5000)
+        });
         if (response.ok) {
           const data = (await response.json()) as { job?: MediaJob };
           return data.job;
