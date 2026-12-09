@@ -15,6 +15,7 @@ import { AccountModal, AVATAR_PRESETS } from '../../components/AccountModal';
 import { SpotifyMusicView } from '../../components/SpotifyMusicView';
 import dynamic from 'next/dynamic';
 import { contentApi, playbackApi } from '../../lib/api';
+import '../../styles/mobile-prime-ott.css';
 
 const OTVVideoPlayer = dynamic(
   () => import('../../components/OTVVideoPlayer').then((mod) => mod.OTVVideoPlayer),
@@ -269,7 +270,7 @@ const ComingSoonCard: React.FC<{
   isVertical = false
 }) => (
   <div
-    className={`ott-card-item ${isVertical ? 'vertical-original-card' : ''}`}
+    className={`ott-card-item coming-soon-card ${isVertical ? 'vertical-original-card' : ''}`}
     style={{
       background: 'linear-gradient(145deg, #16161B 0%, #0E0E12 100%)',
       border: '1px solid rgba(255, 255, 255, 0.1)',
@@ -376,6 +377,9 @@ export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilter, setSearchFilter] = useState('All');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const heroTouchStartXRef = useRef<number | null>(null);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isSeriesExplorerOpen, setIsSeriesExplorerOpen] = useState(false);
   const [seriesExplorerCategory, setSeriesExplorerCategory] = useState('All');
@@ -686,6 +690,7 @@ export default function HomePage() {
     const handleClickOutside = () => {
       setIsProfileOpen(false);
       setIsNotificationOpen(false);
+      setIsMobileMenuOpen(false);
     };
     window.addEventListener('click', handleClickOutside);
     return () => window.removeEventListener('click', handleClickOutside);
@@ -867,6 +872,37 @@ export default function HomePage() {
           ===================================================================== */}
       <header className={`netflix-top-nav ${isNavScrolled ? 'scrolled' : ''}`}>
         <div className="nav-left-cluster">
+          {/* Mobile Prime-Style Menu Dropdown Trigger */}
+          <button
+            type="button"
+            className="mobile-menu-trigger"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsMobileSearchOpen(false);
+              setIsProfileOpen(false);
+              setIsNotificationOpen(false);
+              setIsMobileMenuOpen((prev) => !prev);
+            }}
+            aria-expanded={isMobileMenuOpen}
+            aria-label="Open Navigation Menu"
+          >
+            <span>Menu</span>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              style={{
+                transform: isMobileMenuOpen ? 'rotate(180deg)' : 'none',
+                transition: 'transform 0.18s ease'
+              }}
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
           {/* Official Oldverse TV Brand Logo */}
           <div
             className="nav-brand-logo-wrap"
@@ -1001,6 +1037,26 @@ export default function HomePage() {
 
         {/* Right Tools: Search, Notifications, Profile Dropdown */}
         <div className="nav-right-cluster">
+          {/* Mobile Search Icon Toggle */}
+          <button
+            type="button"
+            className={`mobile-search-toggle-btn ${isMobileSearchOpen || searchQuery ? 'active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsMobileMenuOpen(false);
+              setIsProfileOpen(false);
+              setIsNotificationOpen(false);
+              setIsMobileSearchOpen((prev) => !prev);
+            }}
+            aria-label="Search Catalog"
+            title="Search"
+          >
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+          </button>
+
           {/* Search Input */}
           <div className="nav-search-wrapper">
             <svg
@@ -1280,6 +1336,135 @@ export default function HomePage() {
           </div>
         </div>
       </header>
+
+      {/* Mobile Slide-Down Navigation Menu (Prime-Style "Menu v") */}
+      {isMobileMenuOpen && (
+        <div
+          className="mobile-nav-drawer"
+          onClick={(e) => e.stopPropagation()}
+          role="menu"
+          aria-label="Mobile Menu"
+        >
+          <button
+            type="button"
+            className={`mobile-nav-drawer-btn ${activeTab === 'home' && !isNotificationScreenOpen && !isSeriesExplorerOpen ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('home');
+              setIsNotificationScreenOpen(false);
+              setIsSeriesExplorerOpen(false);
+              setSearchQuery('');
+              setIsMobileMenuOpen(false);
+            }}
+          >
+            <span>Home</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-nav-drawer-btn ${isSeriesExplorerOpen ? 'active' : ''}`}
+            onClick={() => {
+              openSeriesExplorer('All');
+              setIsNotificationScreenOpen(false);
+              setIsMobileMenuOpen(false);
+            }}
+          >
+            <span>TV Series</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-nav-drawer-btn ${activeTab === 'tv' && !isNotificationScreenOpen && !isSeriesExplorerOpen ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('tv');
+              setIsNotificationScreenOpen(false);
+              setIsSeriesExplorerOpen(false);
+              setIsMobileMenuOpen(false);
+            }}
+          >
+            <span>Music TV</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-nav-drawer-btn ${activeTab === 'movies' && !isNotificationScreenOpen && !isSeriesExplorerOpen ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('movies');
+              setIsNotificationScreenOpen(false);
+              setIsSeriesExplorerOpen(false);
+              setIsMobileMenuOpen(false);
+            }}
+          >
+            <span>Movies</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-nav-drawer-btn ${activeTab === 'originals' ? 'active' : ''}`}
+            onClick={() => {
+              openSeriesExplorer('Originals');
+              setIsNotificationScreenOpen(false);
+              setIsMobileMenuOpen(false);
+            }}
+          >
+            <span>Originals</span>
+          </button>
+          <button
+            type="button"
+            className={`mobile-nav-drawer-btn ${activeTab === 'mylist' && !isNotificationScreenOpen && !isSeriesExplorerOpen ? 'active' : ''}`}
+            onClick={() => {
+              setActiveTab('mylist');
+              setIsNotificationScreenOpen(false);
+              setIsSeriesExplorerOpen(false);
+              setIsMobileMenuOpen(false);
+            }}
+          >
+            <span>My List</span>
+            <span style={{ fontSize: '0.78rem', color: '#A1A1AA' }}>{myListIds.length}</span>
+          </button>
+          {['ADMIN', 'OWNER', 'EDITOR', 'MODERATOR'].includes(user.role) && (
+            <button
+              type="button"
+              className="mobile-nav-drawer-btn"
+              style={{ color: '#FF6B72' }}
+              onClick={() => {
+                setIsMobileMenuOpen(false);
+                router.push('/admin');
+              }}
+            >
+              <span>Oldverse Studio</span>
+              <span style={{ fontSize: '0.7rem', background: '#E50914', color: '#FFF', padding: '2px 6px', borderRadius: '4px' }}>
+                {user.role}
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Mobile Slide-Down Search Panel */}
+      {isMobileSearchOpen && (
+        <div className="mobile-search-bar-panel" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="text"
+            className="mobile-search-input"
+            placeholder="Search movies, series, genres..."
+            value={searchQuery}
+            autoFocus
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setSearchQuery('');
+                setIsMobileSearchOpen(false);
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="mobile-search-close"
+            onClick={() => {
+              setSearchQuery('');
+              setIsMobileSearchOpen(false);
+            }}
+          >
+            Close
+          </button>
+        </div>
+      )}
 
       {/* =====================================================================
           DEDICATED SEARCH RESULTS SCREEN (WHEN SEARCHING)
@@ -1797,7 +1982,44 @@ export default function HomePage() {
         className={`netflix-hero-billboard ${isVideoPlaying ? 'is-video-playing' : ''} ${isHeroMinimized ? 'is-minimized' : ''}`}
         onMouseMove={handleHeroUserActivity}
         onMouseEnter={handleHeroUserActivity}
+        onTouchStart={(e) => {
+          heroTouchStartXRef.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          if (heroTouchStartXRef.current === null) return;
+          const endX = e.changedTouches[0]?.clientX ?? heroTouchStartXRef.current;
+          const deltaX = endX - heroTouchStartXRef.current;
+          heroTouchStartXRef.current = null;
+          if (Math.abs(deltaX) > 45) {
+            if (deltaX < 0) nextHeroSlide();
+            else prevHeroSlide();
+          }
+        }}
       >
+        {/* Mobile Top-Right Circular Mute Button (Prime Video Style) */}
+        <button
+          type="button"
+          className="mobile-hero-mute-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleHeroMute();
+          }}
+          aria-label={isHeroMuted ? 'Unmute preview' : 'Mute preview'}
+          title={isHeroMuted ? 'Unmute' : 'Mute'}
+        >
+          {isHeroMuted ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
+            </svg>
+          )}
+        </button>
         {/* Full-Bleed Video Background with key for smooth slide transitions & auto advance on end */}
         <video
           key={activeHero.id}
@@ -1962,6 +2184,73 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Mobile-Only Compact Action Strip & Prime-Style Carousel Pagination Dots */}
+      <div className="mobile-hero-meta-strip">
+        <div className="mobile-hero-tag-cluster">
+          <span className="mobile-hero-kicker-badge">NEW SERIES</span>
+          <span className="mobile-hero-free-tag">● Watch Free</span>
+        </div>
+
+        <div className="mobile-hero-quick-actions">
+          <button
+            type="button"
+            className="mobile-hero-play-pill"
+            onClick={() => openCinemaModal(activeHero)}
+            aria-label={`Play ${activeHero.title}`}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+            <span>Play</span>
+          </button>
+
+          <button
+            type="button"
+            className={`mobile-hero-icon-pill ${myListIds.includes(activeHero.id) ? 'in-list' : ''}`}
+            onClick={() => toggleMyList(activeHero.id)}
+            aria-label={myListIds.includes(activeHero.id) ? 'Remove from My List' : 'Add to My List'}
+          >
+            {myListIds.includes(activeHero.id) ? (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="mobile-hero-icon-pill"
+            onClick={() => setDetailsShow(activeHero)}
+            aria-label={`Details for ${activeHero.title}`}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div className="mobile-hero-dots-bar" role="tablist" aria-label="Featured Titles">
+        {heroSlides.map((slide, idx) => (
+          <button
+            key={slide.id}
+            type="button"
+            role="tab"
+            aria-selected={idx === activeHeroIndex}
+            aria-label={`Show ${slide.title}`}
+            className={`mobile-hero-dot ${idx === activeHeroIndex ? 'active' : ''}`}
+            onClick={() => switchHeroSlide(idx)}
+          />
+        ))}
+      </div>
 
       {/* =====================================================================
           3. NETFLIX CAROUSEL ROWS
