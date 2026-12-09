@@ -219,110 +219,55 @@ export default function StudioPage() {
   };
 
   // ----------------------------------------------------------------------------
-  // Loading State
+  // Neutral Loading State (reveals zero Studio branding before auth check)
   // ----------------------------------------------------------------------------
   if (loading) {
     return (
-      <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#08080A' }}>
-        <div style={{ textAlign: 'center' }}>
-          <img src="/studio/assets/tov-monogram-white.png" alt="TOV" style={{ width: '48px', height: '48px', marginBottom: '16px', opacity: 0.9 }} />
-          <p style={{ color: '#A1A1AA', fontSize: '13px', letterSpacing: '0.05em' }}>INITIALIZING OLDVERSE STUDIO...</p>
-        </div>
-      </div>
+      <div style={{ height: '100vh', backgroundColor: '#08080A' }} />
     );
   }
 
   // ----------------------------------------------------------------------------
-  // Unauthenticated: Admin Login Screen
+  // Hidden / Unavailable for everyone except the signed-in sole admin
   // ----------------------------------------------------------------------------
   if (!isAuthenticated) {
     return (
       <div
         style={{
           minHeight: '100vh',
+          backgroundColor: '#08080A',
+          color: '#FFFFFF',
           display: 'flex',
+          flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#08080A',
-          backgroundImage: 'radial-gradient(ellipse at 50% 20%, rgba(229, 9, 20, 0.08) 0%, transparent 70%)',
-          padding: '24px'
+          padding: '24px',
+          textAlign: 'center',
+          fontFamily: 'Inter, system-ui, sans-serif'
         }}
       >
-        <div
-          className="studio-card"
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '24px' }}>
+          <h1 style={{ fontSize: '28px', fontWeight: 600, margin: 0, paddingRight: '20px', borderRight: '1px solid rgba(255,255,255,0.2)' }}>
+            404
+          </h1>
+          <p style={{ fontSize: '14px', color: '#A1A1AA', margin: 0 }}>
+            This page could not be found.
+          </p>
+        </div>
+        <a
+          href="/home"
           style={{
-            width: '100%',
-            maxWidth: '420px',
-            padding: '36px',
-            backgroundColor: '#101014',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)'
+            color: '#FFFFFF',
+            backgroundColor: '#E50914',
+            padding: '10px 20px',
+            borderRadius: '6px',
+            fontSize: '13px',
+            fontWeight: 600,
+            textDecoration: 'none'
           }}
         >
-          {/* Header */}
-          <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '56px', height: '56px', borderRadius: '12px', backgroundColor: '#1A1A22', border: '1px solid #2A2A36', marginBottom: '16px' }}>
-              <img src="/studio/assets/tov-monogram-white.png" alt="TheOldverse" style={{ width: '32px', height: '32px', objectFit: 'contain' }} />
-            </div>
-            <h1 style={{ fontSize: '20px', fontWeight: 800, letterSpacing: '0.05em', color: '#FFFFFF', marginBottom: '4px' }}>
-              OLDVERSE STUDIO
-            </h1>
-            <p style={{ fontSize: '12px', color: '#71717A' }}>Enterprise OTT Platform Administration</p>
-          </div>
-
-          {authError && (
-            <div style={{ padding: '10px 14px', borderRadius: '6px', backgroundColor: 'rgba(229, 9, 20, 0.15)', border: '1px solid rgba(229, 9, 20, 0.3)', color: '#FF6B72', fontSize: '12px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
-              </svg>
-              <span>{authError}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleLoginSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#A1A1AA', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Administrator Email
-              </label>
-              <input
-                type="email"
-                required
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@theoldverse.tv"
-                className="studio-input"
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#A1A1AA', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                value={loginPassword}
-                onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="studio-input"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={authLoading}
-              className="btn-primary"
-              style={{ width: '100%', justifyContent: 'center', padding: '10px', marginTop: '6px' }}
-            >
-              {authLoading ? 'Authenticating with Supabase...' : 'Sign In to Studio'}
-            </button>
-          </form>
-
-          <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #22222A', textAlign: 'center' }}>
-            <span style={{ fontSize: '11px', color: '#71717A', display: 'block', lineHeight: 1.5 }}>
-              Secured by Supabase Auth &amp; Role-Based Access Control (OWNER / ADMIN / EDITOR / MODERATOR).
-            </span>
-          </div>
-        </div>
+          Back to Home
+        </a>
       </div>
     );
   }

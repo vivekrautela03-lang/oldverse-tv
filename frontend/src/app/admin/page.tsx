@@ -535,136 +535,61 @@ export default function AdminPage() {
   };
 
   // =========================================================================
-  // RENDER: ADMIN AUTHENTICATION GUARD & LOGIN SCREEN
+  // RENDER: HIDDEN LOADING & STEALTH 404 FOR ALL NON-AUTHORIZED USERS
+  // Admin panel is completely invisible unless signed in as the sole admin.
   // =========================================================================
-  if (!isLoading && !isAuthorizedAdminUser(currentUser)) {
+  if (isLoading) {
     return (
-      <div className="admin-login-screen">
-        <div className="admin-ambient-glow" />
-        <div className="admin-ambient-glow-2" />
+      <div
+        style={{
+          minHeight: '100vh',
+          backgroundColor: '#08080A',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center'
+        }}
+      />
+    );
+  }
 
-        <div className="admin-login-card">
-          <div className="admin-login-header">
-            {/* TheOldverse Canonical Brand Header */}
-            <div className="admin-brand-logo-wrap" style={{ justifyContent: 'center' }}>
-              <Image
-                src="/assets/tov-monogram-white.png"
-                alt="TOV"
-                width={140}
-                height={140}
-                priority
-                className="admin-brand-monogram"
-              />
-              <span className="admin-brand-divider" aria-hidden="true" />
-              <svg className="admin-brand-film-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="2" y="3" width="20" height="18" rx="2" />
-                <line x1="7" y1="3" x2="7" y2="21" />
-                <line x1="17" y1="3" x2="17" y2="21" />
-                <line x1="2" y1="8" x2="7" y2="8" />
-                <line x1="2" y1="12" x2="7" y2="12" />
-                <line x1="2" y1="16" x2="7" y2="16" />
-                <line x1="17" y1="8" x2="22" y2="8" />
-                <line x1="17" y1="12" x2="22" y2="12" />
-                <line x1="17" y1="16" x2="22" y2="16" />
-              </svg>
-              <span className="admin-brand-title">OLDVERSE</span>
-              <span className="admin-brand-tag">STUDIO</span>
-            </div>
-
-            <h2 className="admin-login-title">Admin Command Portal</h2>
-            <p className="admin-login-subtitle">
-              Sign in with administrative credentials to manage OTT productions, episodes, subscribers, and streaming infrastructure.
-            </p>
-          </div>
-
-          {/* Strict RBAC Access Notice when logged in as unauthorized account */}
-          {currentUser && !isAuthorizedAdminUser(currentUser) && (
-            <div className="admin-login-user-banner">
-              <div style={{ fontSize: '12px', color: '#FFFFFF' }}>
-                Signed in as <strong>{currentUser.email}</strong> (Role: <span className="admin-pill-badge badge-amber">{currentUser.role}</span>)
-              </div>
-              <div style={{ fontSize: '11.5px', color: 'var(--admin-text-secondary)' }}>
-                Access denied. Your account does not have Administrator or Editor privileges. Sign in below with an authorized Supabase administrator account, or ask an Owner/Admin to grant access.
-              </div>
-              <button
-                type="button"
-                onClick={handleAdminLogout}
-                className="admin-quick-action-btn admin-btn-secondary"
-                style={{ justifyContent: 'center', marginTop: '6px' }}
-              >
-                Sign Out Current Account
-              </button>
-            </div>
-          )}
-
-          {loginError && (
-            <div className="admin-login-error">
-              <span>⚠</span>
-              <span>{loginError}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleAdminLogin}>
-            <div className="admin-form-group">
-              <label className="admin-form-label">Administrator Email</label>
-              <input
-                type="email"
-                required
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-                placeholder="vivekrautela03@gmail.com"
-                className="admin-input"
-                autoComplete="email"
-              />
-            </div>
-
-            <div className="admin-form-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label className="admin-form-label">Security Password</label>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  style={{ background: 'none', border: 'none', color: 'var(--admin-text-dim)', fontSize: '11px', cursor: 'pointer' }}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </div>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                placeholder="Enter administrator password"
-                className="admin-input"
-                autoComplete="current-password"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoggingIn}
-              className="admin-login-submit-btn"
-            >
-              {isLoggingIn ? 'Authenticating with Supabase...' : 'Sign In to OLDVERSE Studio'}
-            </button>
-          </form>
-
-          <div style={{ marginTop: '24px', textAlign: 'center' }}>
-            <Link href="/home" style={{ color: 'var(--admin-text-dim)', fontSize: '12.5px', textDecoration: 'none' }}>
-              ← Return to TheOldverse OTT Streaming
-            </Link>
-          </div>
+  if (!isAuthorizedAdminUser(currentUser)) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          backgroundColor: '#08080A',
+          color: '#FFFFFF',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          textAlign: 'center',
+          fontFamily: 'Inter, system-ui, sans-serif'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '24px' }}>
+          <h1 style={{ fontSize: '28px', fontWeight: 600, margin: 0, paddingRight: '20px', borderRight: '1px solid rgba(255,255,255,0.2)' }}>
+            404
+          </h1>
+          <p style={{ fontSize: '14px', color: '#A1A1AA', margin: 0 }}>
+            This page could not be found.
+          </p>
         </div>
-
-        {/* Toast Container */}
-        <div className="admin-toast-container">
-          {toasts.map((toast) => (
-            <div key={toast.id} className={`admin-toast admin-toast-${toast.type}`}>
-              <span>{toast.type === 'success' ? '✓' : toast.type === 'error' ? '⚠' : 'ℹ'}</span>
-              <span>{toast.message}</span>
-            </div>
-          ))}
-        </div>
+        <Link
+          href="/home"
+          style={{
+            color: '#FFFFFF',
+            backgroundColor: '#E50914',
+            padding: '10px 20px',
+            borderRadius: '6px',
+            fontSize: '13px',
+            fontWeight: 600,
+            textDecoration: 'none'
+          }}
+        >
+          Back to Home
+        </Link>
       </div>
     );
   }
