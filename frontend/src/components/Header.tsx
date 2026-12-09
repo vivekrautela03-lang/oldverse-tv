@@ -1,8 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
 import { useAuth } from '../context/AuthContext';
 import { ShareModal } from './ShareModal';
 
@@ -18,18 +16,7 @@ export const Header: React.FC<HeaderProps> = ({ currentLang, onLanguageChange })
   return (
     <>
       <header className="netflix-header">
-        <div className="header-container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}>
-            <Image
-              src="/assets/theoldverse-logo-black.png"
-              alt="TheOldverse"
-              width={160}
-              height={50}
-              priority
-              style={{ height: '42px', width: 'auto', objectFit: 'contain' }}
-            />
-          </Link>
-
+        <div className="header-container" style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
           <div className="header-actions">
             {isAuthenticated && user && (
               <div className="user-nav-chip">
