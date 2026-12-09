@@ -112,6 +112,8 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
   const initialTimeAppliedRef = useRef(false);
   const lastTapLeftRef = useRef<number>(0);
   const lastTapRightRef = useRef<number>(0);
+  const enteredNativeFsRef = useRef<boolean>(false);
+  const exitingViaButtonRef = useRef<boolean>(false);
 
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -182,32 +184,70 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
     }, 3200);
   }, [isLocked]);
 
-  // Lock background page scroll + request true fullscreen on open (just like Prime Video)
+  // Helper: request native fullscreen + automatic landscape orientation on mobile
+  const requestFullscreenAndRotate = useCallback(() => {
+    const isMobile =
+      typeof window !== 'undefined' &&
+      (window.innerWidth <= 960 || window.matchMedia?.('(pointer: coarse)').matches);
+
+    const lockLandscape = () => {
+      if (!isMobile) return;
+      try {
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (mode: string) => Promise<void>;
+        };
+        if (orientation?.lock) {
+          orientation.lock('landscape').catch(() => {});
+        }
+      } catch {
+        // Unsupported on some browsers (e.g. iOS Safari)
+      }
+    };
+
+    const target = (document.fullscreenElement ? null : containerRef.current || document.documentElement) as
+      | (HTMLElement & {
+          webkitRequestFullscreen?: () => Promise<void>;
+          msRequestFullscreen?: () => Promise<void>;
+        })
+      | null;
+
+    if (document.fullscreenElement) {
+      enteredNativeFsRef.current = true;
+      setIsFullscreen(true);
+      lockLandscape();
+      return;
+    }
+
+    if (target) {
+      const req = target.requestFullscreen || target.webkitRequestFullscreen || target.msRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(target))
+          .then(() => {
+            enteredNativeFsRef.current = true;
+            setIsFullscreen(true);
+            lockLandscape();
+          })
+          .catch(() => {
+            // Fallback for iOS Safari native video fullscreen
+            const vid = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+            if (isMobile && vid?.webkitEnterFullscreen) {
+              try {
+                vid.webkitEnterFullscreen();
+              } catch {
+                // Keep 100vw x 100dvh cinema overlay
+              }
+            }
+          });
+      }
+    }
+  }, []);
+
+  // Lock background page scroll + ensure fullscreen & landscape on mount
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const el = containerRef.current as (HTMLDivElement & {
-      webkitRequestFullscreen?: () => Promise<void>;
-    }) | null;
-
-    if (el && !document.fullscreenElement) {
-      const req = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (req) {
-        Promise.resolve(req.call(el))
-          .then(() => {
-            const orientation = screen.orientation as ScreenOrientation & {
-              lock?: (mode: string) => Promise<void>;
-            };
-            if (orientation?.lock && window.innerWidth <= 900) {
-              orientation.lock('landscape').catch(() => {});
-            }
-          })
-          .catch(() => {
-            // Browser blocked auto-fullscreen without direct gesture — still 100vw x 100dvh full screen!
-          });
-      }
-    }
+    requestFullscreenAndRotate();
 
     return () => {
       document.body.style.overflow = prevOverflow;
@@ -221,7 +261,7 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
         document.exitFullscreen().catch(() => {});
       }
     };
-  }, []);
+  }, [requestFullscreenAndRotate]);
 
   // Initialize video / HLS source
   useEffect(() => {
@@ -378,8 +418,41 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
     video.addEventListener('ended', handleEnded);
     video.addEventListener('error', handleError);
 
-    const handleFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const handleFsChange = () => {
+      const activeFs = Boolean(document.fullscreenElement);
+      setIsFullscreen(activeFs);
+      const isMobile =
+        window.innerWidth <= 960 || window.matchMedia?.('(pointer: coarse)').matches;
+
+      if (activeFs) {
+        enteredNativeFsRef.current = true;
+        if (isMobile) {
+          try {
+            const orientation = screen.orientation as ScreenOrientation & {
+              lock?: (mode: string) => Promise<void>;
+            };
+            orientation?.lock?.('landscape').catch(() => {});
+          } catch {
+            // Ignore
+          }
+        }
+      } else {
+        try {
+          const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+          orientation?.unlock?.();
+        } catch {
+          // Ignore
+        }
+        // On mobile: exiting fullscreen (via Back swipe/button) closes the player cleanly one step back
+        if (isMobile && enteredNativeFsRef.current && !exitingViaButtonRef.current) {
+          enteredNativeFsRef.current = false;
+          onCloseRef.current?.();
+        }
+        exitingViaButtonRef.current = false;
+      }
+    };
     document.addEventListener('fullscreenchange', handleFsChange);
+    document.addEventListener('webkitfullscreenchange', handleFsChange as EventListener);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (isLocked) return;
@@ -420,6 +493,7 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
       video.removeEventListener('ended', handleEnded);
       video.removeEventListener('error', handleError);
       document.removeEventListener('fullscreenchange', handleFsChange);
+      document.removeEventListener('webkitfullscreenchange', handleFsChange as EventListener);
       window.removeEventListener('keydown', handleKeyDown);
       if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -429,6 +503,13 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
 
   // Actions
   const handleExitPlayer = () => {
+    exitingViaButtonRef.current = true;
+    try {
+      const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+      orientation?.unlock?.();
+    } catch {
+      // Ignore
+    }
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     }
@@ -439,8 +520,12 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
     const video = videoRef.current;
     if (!video) return;
     revealControls();
-    if (video.paused) video.play().catch(() => {});
-    else video.pause();
+    if (video.paused) {
+      requestFullscreenAndRotate();
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
   };
 
   const skipBy = (delta: number) => {
@@ -514,15 +599,11 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
   };
 
   const toggleFullscreen = () => {
-    const el = containerRef.current as (HTMLDivElement & {
-      webkitRequestFullscreen?: () => Promise<void>;
-    }) | null;
-    if (!el) return;
     if (document.fullscreenElement) {
+      exitingViaButtonRef.current = true;
       document.exitFullscreen().catch(() => {});
     } else {
-      const req = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (req) Promise.resolve(req.call(el)).catch(() => {});
+      requestFullscreenAndRotate();
     }
   };
 

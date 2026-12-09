@@ -784,7 +784,43 @@ export default function HomePage() {
   // Cinema modal actions & episode labels
   const [cinemaEpisodeLabel, setCinemaEpisodeLabel] = useState<string>('S1:E1');
 
+  // Synchronous fullscreen + landscape auto-rotate called directly inside the user Play tap
+  const enterFullscreenLandscape = () => {
+    if (typeof document === 'undefined') return;
+    const docEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void>;
+      msRequestFullscreen?: () => Promise<void>;
+    };
+    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+
+    const lockLandscape = () => {
+      try {
+        const isMobile =
+          window.innerWidth <= 960 || window.matchMedia?.('(pointer: coarse)').matches;
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (mode: string) => Promise<void>;
+        };
+        if (isMobile && orientation?.lock) {
+          orientation.lock('landscape').catch(() => {});
+        }
+      } catch {
+        // Unsupported on some browsers
+      }
+    };
+
+    if (!document.fullscreenElement && req) {
+      Promise.resolve(req.call(docEl))
+        .then(lockLandscape)
+        .catch(lockLandscape);
+    } else {
+      lockLandscape();
+    }
+  };
+
   const openCinemaModal = (show: ShowItem, episodeLabel?: string, customVideoUrl?: string) => {
+    // Request true fullscreen + landscape rotation synchronously while inside click/tap gesture
+    enterFullscreenLandscape();
+
     // Pause background hero trailer so audio never overlaps
     if (heroVideoRef.current && !heroVideoRef.current.paused) {
       heroVideoRef.current.pause();
@@ -817,12 +853,136 @@ export default function HomePage() {
   };
 
   const closeCinemaModal = () => {
+    try {
+      const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+      orientation?.unlock?.();
+    } catch {
+      // Safe fallback
+    }
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
     setCinemaShow(null);
     setCinemaInitialTime(0);
     if (heroVideoRef.current && activeTab === 'home') {
       heroVideoRef.current.play().catch(() => {});
     }
   };
+
+  // =========================================================================
+  // ONE-STEP-BACK MOBILE HISTORY STACK
+  // Ensures hardware / gesture Back closes ONE screen/modal at a time instead
+  // of exiting the app completely.
+  // =========================================================================
+  const pushedHistoryDepthRef = useRef<number>(0);
+  const ignoringPopCountRef = useRef<number>(0);
+
+  const uiLayersRef = useRef({
+    cinemaShow: null as ShowItem | null,
+    isShareOpen: false,
+    isCookieModalOpen: false,
+    isAccountModalOpen: false,
+    detailsShow: null as ShowItem | null,
+    isSeriesExplorerOpen: false,
+    hasSearch: false,
+    activeTab: 'home' as string
+  });
+
+  const hasSearch = isMobileSearchOpen || searchQuery.trim().length > 0;
+  uiLayersRef.current = {
+    cinemaShow,
+    isShareOpen,
+    isCookieModalOpen,
+    isAccountModalOpen,
+    detailsShow,
+    isSeriesExplorerOpen,
+    hasSearch,
+    activeTab
+  };
+
+  const currentUiDepth =
+    (activeTab !== 'home' ? 1 : 0) +
+    (hasSearch ? 1 : 0) +
+    (isSeriesExplorerOpen ? 1 : 0) +
+    (detailsShow ? 1 : 0) +
+    (isAccountModalOpen ? 1 : 0) +
+    (isCookieModalOpen ? 1 : 0) +
+    (isShareOpen ? 1 : 0) +
+    (cinemaShow ? 1 : 0);
+
+  // Keep browser history depth synced 1:1 with open UI layers
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const prev = pushedHistoryDepthRef.current;
+
+    if (currentUiDepth > prev) {
+      const delta = currentUiDepth - prev;
+      for (let i = 0; i < delta; i++) {
+        window.history.pushState({ otvUiLayer: true, depth: prev + i + 1 }, '');
+      }
+      pushedHistoryDepthRef.current = currentUiDepth;
+    } else if (currentUiDepth < prev) {
+      const delta = prev - currentUiDepth;
+      pushedHistoryDepthRef.current = currentUiDepth;
+      ignoringPopCountRef.current += 1;
+      window.history.go(-delta);
+    }
+  }, [currentUiDepth]);
+
+  // Listen to hardware / gesture Back button and step back strictly ONE layer
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handlePopState = () => {
+      if (ignoringPopCountRef.current > 0) {
+        ignoringPopCountRef.current -= 1;
+        return;
+      }
+
+      if (pushedHistoryDepthRef.current > 0) {
+        pushedHistoryDepthRef.current -= 1;
+      }
+
+      const layers = uiLayersRef.current;
+
+      if (layers.cinemaShow) {
+        closeCinemaModal();
+        return;
+      }
+      if (layers.isShareOpen) {
+        setIsShareOpen(false);
+        return;
+      }
+      if (layers.isCookieModalOpen) {
+        setIsCookieModalOpen(false);
+        return;
+      }
+      if (layers.isAccountModalOpen) {
+        setIsAccountModalOpen(false);
+        return;
+      }
+      if (layers.detailsShow) {
+        setDetailsShow(null);
+        return;
+      }
+      if (layers.isSeriesExplorerOpen) {
+        setIsSeriesExplorerOpen(false);
+        return;
+      }
+      if (layers.hasSearch) {
+        setSearchQuery('');
+        setIsMobileSearchOpen(false);
+        return;
+      }
+      if (layers.activeTab !== 'home') {
+        setActiveTab('home');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const toggleMyList = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -2326,7 +2486,6 @@ export default function HomePage() {
         isOpen={Boolean(detailsShow)}
         onClose={() => setDetailsShow(null)}
         onPlayEpisode={(s, ep) => {
-          setDetailsShow(null);
           openCinemaModal(s, ep.title, ep.videoUrl);
         }}
         onToggleMyList={(id) => toggleMyList(id)}
