@@ -445,6 +445,10 @@ export class ContentService {
     } else {
       PUBLISHED_TITLES.push(titleData);
       result = titleData;
+      if (!heroSlideIds.includes(titleData.id)) {
+        heroSlideIds.push(titleData.id);
+        saveHeroSlideIds(heroSlideIds);
+      }
       this.logActivity('New Title Created', 'Administrator', `Created new production "${titleData.title}" (${titleData.id})`, 'content');
     }
     saveTitlesToDisk(PUBLISHED_TITLES);

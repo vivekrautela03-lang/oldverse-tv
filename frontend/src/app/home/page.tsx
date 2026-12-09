@@ -1892,6 +1892,7 @@ export default function HomePage() {
           key={activeHero.id}
           ref={heroVideoRef}
           src={activeHero.videoUrl}
+          poster={activeHero.backdrop}
           autoPlay
           muted={isHeroMuted}
           playsInline
