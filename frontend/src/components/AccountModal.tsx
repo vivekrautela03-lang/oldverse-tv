@@ -16,18 +16,211 @@ import {
 } from '../lib/api';
 import './AccountHub.css';
 
-export const AVATAR_PRESETS = [
-  { id: 'crimson', name: 'Oldverse Noir', bg: 'linear-gradient(135deg, #E50914 0%, #7F1D1D 100%)', text: '#FFFFFF', icon: '🎬' },
-  { id: 'monogram', name: 'Initials', bg: 'linear-gradient(135deg, #27272A 0%, #09090B 100%)', text: '#FFFFFF', icon: '' },
-  { id: 'cyan', name: 'Cyber Neon', bg: 'linear-gradient(135deg, #06B6D4 0%, #0E7490 100%)', text: '#FFFFFF', icon: '⚡' },
-  { id: 'violet', name: 'Midnight', bg: 'linear-gradient(135deg, #8B5CF6 0%, #5B21B6 100%)', text: '#FFFFFF', icon: '🌌' },
-  { id: 'emerald', name: 'Emerald', bg: 'linear-gradient(135deg, #10B981 0%, #047857 100%)', text: '#FFFFFF', icon: '✨' },
-  { id: 'amber', name: 'Gold Crown', bg: 'linear-gradient(135deg, #F59E0B 0%, #B45309 100%)', text: '#FFFFFF', icon: '👑' },
-  { id: 'stealth', name: 'Phantom', bg: 'linear-gradient(135deg, #3F3F46 0%, #18181B 100%)', text: '#FFFFFF', icon: '🎭' },
-  { id: 'coral', name: 'Coral Rose', bg: 'linear-gradient(135deg, #F43F5E 0%, #BE123C 100%)', text: '#FFFFFF', icon: '🔥' },
-  { id: 'azure', name: 'Royal Blue', bg: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)', text: '#FFFFFF', icon: '🚀' },
-  { id: 'kids', name: 'Kids Fun', bg: 'linear-gradient(135deg, #38BDF8 0%, #2563EB 100%)', text: '#FFFFFF', icon: '🧸' }
+export interface AvatarPreset {
+  id: string;
+  name: string;
+  bg: string;
+  text: string;
+  variant: 'classic' | 'glasses' | 'bob' | 'hoodie' | 'cap' | 'smile' | 'bun' | 'kids';
+  accent: string;
+  icon?: string;
+}
+
+export const AVATAR_PRESETS: AvatarPreset[] = [
+  {
+    id: 'classic-blue',
+    name: 'Classic',
+    bg: 'linear-gradient(145deg, #00A8E1 0%, #0F4C81 100%)',
+    text: '#FFFFFF',
+    variant: 'classic',
+    accent: '#E0F2FE'
+  },
+  {
+    id: 'cinema-red',
+    name: 'Crimson',
+    bg: 'linear-gradient(145deg, #E50914 0%, #7F1D1D 100%)',
+    text: '#FFFFFF',
+    variant: 'hoodie',
+    accent: '#FEE2E2'
+  },
+  {
+    id: 'studio-gold',
+    name: 'Scholar',
+    bg: 'linear-gradient(145deg, #F59E0B 0%, #92400E 100%)',
+    text: '#FFFFFF',
+    variant: 'glasses',
+    accent: '#FEF3C7'
+  },
+  {
+    id: 'midnight-purple',
+    name: 'Violet',
+    bg: 'linear-gradient(145deg, #8B5CF6 0%, #4C1D95 100%)',
+    text: '#FFFFFF',
+    variant: 'bob',
+    accent: '#EDE9FE'
+  },
+  {
+    id: 'emerald-sage',
+    name: 'Emerald',
+    bg: 'linear-gradient(145deg, #10B981 0%, #065F46 100%)',
+    text: '#FFFFFF',
+    variant: 'smile',
+    accent: '#D1FAE5'
+  },
+  {
+    id: 'ocean-teal',
+    name: 'Explorer',
+    bg: 'linear-gradient(145deg, #06B6D4 0%, #155E75 100%)',
+    text: '#FFFFFF',
+    variant: 'cap',
+    accent: '#CFFAFE'
+  },
+  {
+    id: 'sunset-coral',
+    name: 'Rose',
+    bg: 'linear-gradient(145deg, #F43F5E 0%, #9F1239 100%)',
+    text: '#FFFFFF',
+    variant: 'bun',
+    accent: '#FFE4E6'
+  },
+  {
+    id: 'kids-sky',
+    name: 'Kids',
+    bg: 'linear-gradient(145deg, #38BDF8 0%, #2563EB 100%)',
+    text: '#FFFFFF',
+    variant: 'kids',
+    accent: '#E0F2FE'
+  }
 ];
+
+const LEGACY_AVATAR_MAP: Record<string, string> = {
+  crimson: 'cinema-red',
+  monogram: 'classic-blue',
+  cyan: 'ocean-teal',
+  violet: 'midnight-purple',
+  emerald: 'emerald-sage',
+  amber: 'studio-gold',
+  stealth: 'classic-blue',
+  coral: 'sunset-coral',
+  azure: 'classic-blue',
+  kids: 'kids-sky'
+};
+
+export function resolveAvatarPreset(avatarId?: string): AvatarPreset {
+  const mappedId = avatarId ? LEGACY_AVATAR_MAP[avatarId] || avatarId : 'classic-blue';
+  return AVATAR_PRESETS.find((a) => a.id === mappedId) || AVATAR_PRESETS[0];
+}
+
+/**
+ * Reusable OTT Human-Figure Avatar (Prime Video / Netflix style vector portrait)
+ */
+export const AvatarFigure: React.FC<{
+  avatarId?: string;
+  size?: number;
+  rounded?: 'circle' | 'square';
+  className?: string;
+}> = ({ avatarId, size = 48, rounded = 'circle', className }) => {
+  const preset = resolveAvatarPreset(avatarId);
+
+  return (
+    <div
+      className={className}
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        borderRadius: rounded === 'circle' ? '50%' : `${Math.max(10, Math.round(size * 0.24))}px`,
+        background: preset.bg,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+        flexShrink: 0,
+        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.28), 0 4px 12px rgba(0,0,0,0.35)'
+      }}
+      aria-hidden="true"
+    >
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 64 64"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        {/* Subtle top light */}
+        <circle cx="32" cy="14" r="24" fill="rgba(255,255,255,0.12)" />
+
+        {/* Hair / Back accents per human figure style */}
+        {preset.variant === 'bob' && (
+          <path
+            d="M18 27C18 17.5 24 12 32 12C40 12 46 17.5 46 27V36C46 38.5 43.5 40 41 39V27C41 21 37 18 32 18C27 18 23 21 23 27V39C20.5 40 18 38.5 18 36V27Z"
+            fill="rgba(15, 23, 42, 0.45)"
+          />
+        )}
+        {preset.variant === 'bun' && (
+          <>
+            <circle cx="32" cy="11" r="6" fill="rgba(15, 23, 42, 0.42)" />
+            <path
+              d="M20 25C20 17.5 25 13 32 13C39 13 44 17.5 44 25V31H20V25Z"
+              fill="rgba(15, 23, 42, 0.35)"
+            />
+          </>
+        )}
+
+        {/* Shoulders / Torso */}
+        <path
+          d="M11 62C12.5 48.5 21 42 32 42C43 42 51.5 48.5 53 62H11Z"
+          fill={preset.accent}
+          fillOpacity="0.95"
+        />
+
+        {/* Collar / Hoodie detail */}
+        {preset.variant === 'hoodie' && (
+          <path
+            d="M23 44L32 52L41 44"
+            stroke="rgba(15, 23, 42, 0.25)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+
+        {/* Head */}
+        <circle cx="32" cy="25" r="11.5" fill={preset.accent} />
+
+        {/* Cap brim for Explorer */}
+        {preset.variant === 'cap' && (
+          <>
+            <path d="M20 22C20.5 15.5 25.5 12 32 12C38.5 12 43.5 15.5 44 22H20Z" fill="rgba(15, 23, 42, 0.36)" />
+            <rect x="19" y="20" width="28" height="3.2" rx="1.6" fill="rgba(15, 23, 42, 0.46)" />
+          </>
+        )}
+
+        {/* Glasses for Scholar */}
+        {preset.variant === 'glasses' && (
+          <g stroke="rgba(15, 23, 42, 0.65)" strokeWidth="2">
+            <circle cx="27" cy="25.5" r="3.4" fill="rgba(255,255,255,0.22)" />
+            <circle cx="37" cy="25.5" r="3.4" fill="rgba(255,255,255,0.22)" />
+            <line x1="30.4" y1="25.5" x2="33.6" y2="25.5" />
+          </g>
+        )}
+
+        {/* Friendly minimalist smile on Smile & Kids portraits */}
+        {(preset.variant === 'smile' || preset.variant === 'kids') && (
+          <>
+            <circle cx="28" cy="24" r="1.4" fill="rgba(15, 23, 42, 0.55)" />
+            <circle cx="36" cy="24" r="1.4" fill="rgba(15, 23, 42, 0.55)" />
+            <path
+              d={preset.variant === 'kids' ? 'M26.5 28.5C28 31.5 36 31.5 37.5 28.5' : 'M28 29C29.5 31 34.5 31 36 29'}
+              stroke="rgba(15, 23, 42, 0.55)"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </>
+        )}
+      </svg>
+    </div>
+  );
+};
 
 const GENRE_OPTIONS = [
   'Drama',
@@ -35,23 +228,19 @@ const GENRE_OPTIONS = [
   'Crime Thriller',
   'Mystery Noir',
   'College Drama',
-  'Slice of Life',
   'Sci-Fi',
-  'Suspense',
-  'Documentary',
   'Music & Live'
 ];
 
-const MATURITY_LEVELS: Array<{
+const AGE_RATINGS: Array<{
   value: 'ALL' | 'U/A 7+' | 'U/A 13+' | 'U/A 16+' | 'A 18+';
   label: string;
-  desc: string;
 }> = [
-  { value: 'ALL', label: 'All Ages (U)', desc: 'Family-friendly stories suitable for all viewers' },
-  { value: 'U/A 7+', label: 'U/A 7+', desc: 'Suitable for children ages 7 and older' },
-  { value: 'U/A 13+', label: 'U/A 13+', desc: 'Suitable for teens and older audiences' },
-  { value: 'U/A 16+', label: 'U/A 16+', desc: 'Includes intense drama, mystery & crime thrillers' },
-  { value: 'A 18+', label: 'Unrestricted (18+)', desc: 'Full unrestricted access to the entire Oldverse catalog' }
+  { value: 'ALL', label: 'All Ages (U)' },
+  { value: 'U/A 7+', label: 'Kids 7+ (U/A 7+)' },
+  { value: 'U/A 13+', label: 'Teens 13+ (U/A 13+)' },
+  { value: 'U/A 16+', label: 'Young Adults 16+ (U/A 16+)' },
+  { value: 'A 18+', label: 'All Content (18+)' }
 ];
 
 const FALLBACK_CATALOG_MAP: Record<string, { title: string; backdrop: string; maturity: string; genres: string[]; durationOrSeasons: string }> = {
@@ -67,18 +256,18 @@ const FALLBACK_CATALOG_MAP: Record<string, { title: string; backdrop: string; ma
     backdrop: '/assets/kirdar-aur-katha-backdrop.jpg',
     maturity: 'U/A 16+',
     genres: ['Drama', 'Mystery Noir'],
-    durationOrSeasons: 'Season 1 Premiere'
+    durationOrSeasons: 'Season 1'
   },
   'nishaan-series': {
     title: 'NISHAAN',
     backdrop: '/assets/nishaan-hero-backdrop.jpg',
     maturity: 'U/A 16+',
-    genres: ['Crime Thriller', 'Suspense Drama'],
-    durationOrSeasons: 'Season 1 Premiere'
+    genres: ['Crime Thriller', 'Suspense'],
+    durationOrSeasons: 'Season 1'
   }
 };
 
-type AccountTab = 'profile' | 'profiles' | 'activity' | 'playback' | 'security';
+type AccountTab = 'profile' | 'watchlist' | 'profiles' | 'settings';
 
 export interface AccountModalProps {
   isOpen: boolean;
@@ -92,68 +281,28 @@ export interface AccountModalProps {
 
 function formatSeconds(sec: number): string {
   const safe = Math.max(0, Math.floor(sec));
-  const hrs = Math.floor(safe / 3600);
-  const mins = Math.floor((safe % 3600) / 60);
+  const mins = Math.floor(safe / 60);
   const rem = safe % 60;
-  if (hrs > 0) {
-    return `${hrs}:${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-  }
   return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
-function formatRelativeDate(iso: string): string {
-  const ts = new Date(iso).getTime();
-  if (Number.isNaN(ts)) return 'Recently';
-  const diffMin = Math.floor((Date.now() - ts) / 60000);
-  if (diffMin < 1) return 'Just now';
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDays = Math.floor(diffHr / 24);
-  if (diffDays < 30) return `${diffDays}d ago`;
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-function getInitials(name?: string): string {
-  if (!name) return 'OV';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-function detectClientEnvironment(): { browser: string; os: string; viewport: string } {
-  if (typeof window === 'undefined') {
-    return { browser: 'Web Browser', os: 'Desktop', viewport: 'HD' };
-  }
+function detectDeviceLabel(): string {
+  if (typeof window === 'undefined') return 'Web Browser';
   const ua = navigator.userAgent || '';
-  let browser = 'Web Browser';
-  if (ua.includes('Edg/')) browser = 'Microsoft Edge';
-  else if (ua.includes('Chrome/') && !ua.includes('Edg/')) browser = 'Google Chrome';
-  else if (ua.includes('Safari/') && !ua.includes('Chrome/')) browser = 'Apple Safari';
-  else if (ua.includes('Firefox/')) browser = 'Mozilla Firefox';
+  let browser = 'Browser';
+  if (ua.includes('Edg/')) browser = 'Edge';
+  else if (ua.includes('Chrome/') && !ua.includes('Edg/')) browser = 'Chrome';
+  else if (ua.includes('Safari/') && !ua.includes('Chrome/')) browser = 'Safari';
+  else if (ua.includes('Firefox/')) browser = 'Firefox';
 
-  let os = 'Desktop';
-  if (ua.includes('Windows')) os = 'Windows';
-  else if (ua.includes('Mac OS X')) os = 'macOS';
-  else if (ua.includes('Android')) os = 'Android';
-  else if (ua.includes('iPhone') || ua.includes('iPad')) os = 'iOS';
-  else if (ua.includes('Linux')) os = 'Linux';
+  let os = 'Device';
+  if (ua.includes('Android')) os = 'Android Phone';
+  else if (ua.includes('iPhone')) os = 'iPhone';
+  else if (ua.includes('iPad')) os = 'iPad';
+  else if (ua.includes('Windows')) os = 'Windows PC';
+  else if (ua.includes('Mac OS X')) os = 'Mac';
 
-  const viewport = `${window.screen?.width || window.innerWidth} × ${window.screen?.height || window.innerHeight}`;
-  return { browser, os, viewport };
-}
-
-function evaluatePasswordStrength(pwd: string) {
-  const checks = {
-    length: pwd.length >= 8,
-    mixedCase: /[a-z]/.test(pwd) && /[A-Z]/.test(pwd),
-    number: /\d/.test(pwd),
-    special: /[^A-Za-z0-9]/.test(pwd)
-  };
-  const score = Object.values(checks).filter(Boolean).length;
-  const label = score <= 1 ? 'Weak' : score === 2 ? 'Fair' : score === 3 ? 'Good' : 'Strong';
-  const color = score <= 1 ? '#EF4444' : score === 2 ? '#F59E0B' : score === 3 ? '#38BDF8' : '#10B981';
-  return { checks, score, label, color };
+  return `${browser} on ${os}`;
 }
 
 export const AccountModal: React.FC<AccountModalProps> = ({
@@ -170,38 +319,34 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
   const [activeTab, setActiveTab] = useState<AccountTab>(initialTab);
 
-  // Profile Identity States
+  // Profile State
   const [fullName, setFullName] = useState('');
-  const [handle, setHandle] = useState('');
-  const [bio, setBio] = useState('');
-  const [selectedAvatar, setSelectedAvatar] = useState('crimson');
+  const [selectedAvatar, setSelectedAvatar] = useState('classic-blue');
   const [displayLanguage, setDisplayLanguage] = useState<'en' | 'hi'>('en');
-  const [favoriteGenres, setFavoriteGenres] = useState<string[]>(['Drama', 'Crime Thriller', 'Romance']);
-  const [profileSuccessMsg, setProfileSuccessMsg] = useState('');
-  const [profileErrorMsg, setProfileErrorMsg] = useState('');
+  const [favoriteGenres, setFavoriteGenres] = useState<string[]>(['Drama', 'Romance']);
+  const [profileMsg, setProfileMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
-  // Viewer Profiles & Maturity Controls
+  // Profiles & Kids State
   const [profiles, setProfiles] = useState<ViewerProfile[]>([]);
   const [activeProfileId, setActiveProfileId] = useState('primary');
   const [maturityRating, setMaturityRating] = useState<'ALL' | 'U/A 7+' | 'U/A 13+' | 'U/A 16+' | 'A 18+'>('A 18+');
   const [kidsMode, setKidsMode] = useState(false);
   const [isAddingProfile, setIsAddingProfile] = useState(false);
   const [newProfileName, setNewProfileName] = useState('');
-  const [newProfileAvatar, setNewProfileAvatar] = useState('cyan');
+  const [newProfileAvatar, setNewProfileAvatar] = useState('ocean-teal');
   const [newProfileKids, setNewProfileKids] = useState(false);
-  const [newProfileMaturity, setNewProfileMaturity] = useState<'ALL' | 'U/A 7+' | 'U/A 13+' | 'U/A 16+' | 'A 18+'>('U/A 16+');
-  const [profilesFeedback, setProfilesFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [profilesMsg, setProfilesMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSavingProfiles, setIsSavingProfiles] = useState(false);
 
-  // Viewing Activity & Watchlist
+  // Watchlist & History State
   const [watchHistory, setWatchHistory] = useState<PlaybackProgressRecord[]>([]);
   const [catalogMap, setCatalogMap] = useState<Record<string, ShowItem>>({});
   const [myListIds, setMyListIds] = useState<string[]>([]);
   const [isLoadingActivity, setIsLoadingActivity] = useState(false);
-  const [activityFeedback, setActivityFeedback] = useState<string>('');
+  const [activityMsg, setActivityMsg] = useState('');
 
-  // Playback & Accessibility
+  // Playback, Notifications & Password State
   const [playback, setPlayback] = useState<PlaybackPreferences>({
     quality: 'auto',
     audio: 'original',
@@ -211,80 +356,64 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     autoplayPreviews: true,
     skipIntro: true
   });
-  const [isSavingPlayback, setIsSavingPlayback] = useState(false);
-  const [playbackFeedback, setPlaybackFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  // Notifications & Privacy
   const [notifications, setNotifications] = useState<NotificationPreferences>({
     newReleases: true,
     recommendations: true,
     watchlistUpdates: true,
     securityAlerts: true
   });
-  const [notifFeedback, setNotifFeedback] = useState('');
+  const [settingsMsg, setSettingsMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
 
-  // Security & Password
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
-  const [showNewPwd, setShowNewPwd] = useState(false);
-  const [passwordSuccessMsg, setPasswordSuccessMsg] = useState('');
-  const [passwordErrorMsg, setPasswordErrorMsg] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [passwordMsg, setPasswordMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-  const [isSigningOutAll, setIsSigningOutAll] = useState(false);
-  const [clientEnv, setClientEnv] = useState({ browser: 'Web Browser', os: 'Desktop', viewport: 'HD' });
+  const [deviceLabel, setDeviceLabel] = useState('Web Browser');
 
-  // Hydrate all state from real backend user.preferences + localStorage fallback
+  // Hydrate from user.preferences
   useEffect(() => {
     if (!user) return;
     const prefs = user.preferences;
 
     setFullName(user.fullName || '');
-    setHandle(prefs?.handle || (user.email ? user.email.split('@')[0] : 'member'));
-    setBio(prefs?.bio || '');
-
-    const storedAvatar =
+    const resolvedAvatar = resolveAvatarPreset(
       prefs?.avatarId ||
-      (typeof window !== 'undefined' ? localStorage.getItem('oldverse_user_avatar') : null) ||
-      'crimson';
-    setSelectedAvatar(storedAvatar);
-
+        (typeof window !== 'undefined' ? localStorage.getItem('oldverse_user_avatar') || undefined : undefined)
+    ).id;
+    setSelectedAvatar(resolvedAvatar);
     setDisplayLanguage(prefs?.displayLanguage || 'en');
-    setFavoriteGenres(prefs?.favoriteGenres?.length ? prefs.favoriteGenres : ['Drama', 'Crime Thriller', 'Romance']);
+    setFavoriteGenres(prefs?.favoriteGenres?.length ? prefs.favoriteGenres : ['Drama', 'Romance']);
     setMaturityRating(prefs?.maturityRating || 'A 18+');
     setKidsMode(Boolean(prefs?.kidsMode));
 
     const defaultPrimary: ViewerProfile = {
       id: 'primary',
-      name: (user.fullName || 'Main Profile').split(' ')[0],
-      avatarId: storedAvatar,
+      name: (user.fullName || 'Main').split(' ')[0],
+      avatarId: resolvedAvatar,
       isKids: false,
       maturityRating: prefs?.maturityRating || 'A 18+',
       language: prefs?.displayLanguage || 'en'
     };
-    const nextProfiles = prefs?.profiles?.length ? prefs.profiles : [defaultPrimary];
+    const nextProfiles = prefs?.profiles?.length
+      ? prefs.profiles.map((p) => ({ ...p, avatarId: resolveAvatarPreset(p.avatarId).id }))
+      : [defaultPrimary];
     setProfiles(nextProfiles);
     setActiveProfileId(prefs?.activeProfileId || nextProfiles[0].id);
-
     setMyListIds(prefs?.myListIds || []);
 
-    if (prefs?.playback) {
-      setPlayback(prefs.playback);
-    }
-    if (prefs?.notifications) {
-      setNotifications(prefs.notifications);
-    }
-
-    setClientEnv(detectClientEnvironment());
+    if (prefs?.playback) setPlayback(prefs.playback);
+    if (prefs?.notifications) setNotifications(prefs.notifications);
+    setDeviceLabel(detectDeviceLabel());
   }, [user, isOpen]);
 
-  // Fetch live viewing history & catalog metadata when opened
+  // Load live watch history & catalog info
   useEffect(() => {
     if (!isOpen || !user) return;
     let active = true;
-
-    async function loadLiveActivity() {
+    async function loadData() {
       setIsLoadingActivity(true);
       try {
         const [historyRes, catalogRes] = await Promise.allSettled([
@@ -292,66 +421,44 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           contentApi.getCatalog()
         ]);
         if (!active) return;
-
-        if (historyRes.status === 'fulfilled') {
-          setWatchHistory(historyRes.value || []);
-        }
-
+        if (historyRes.status === 'fulfilled') setWatchHistory(historyRes.value || []);
         if (catalogRes.status === 'fulfilled' && catalogRes.value) {
           const map: Record<string, ShowItem> = {};
-          const addItems = (items?: ShowItem[]) => {
-            if (!Array.isArray(items)) return;
-            for (const item of items) {
-              if (item && item.id) map[item.id] = item;
-            }
-          };
-          addItems(catalogRes.value.heroSlides);
-          addItems(catalogRes.value.continueWatching);
-          addItems(catalogRes.value.trending);
-          addItems(catalogRes.value.top10);
-          addItems(catalogRes.value.originals);
-          addItems(catalogRes.value.scifi);
-          addItems(catalogRes.value.thrillers);
+          [
+            ...(catalogRes.value.heroSlides || []),
+            ...(catalogRes.value.trending || []),
+            ...(catalogRes.value.originals || [])
+          ].forEach((item) => {
+            if (item?.id) map[item.id] = item;
+          });
           setCatalogMap(map);
         }
-      } catch {
-        // Silent fallback
       } finally {
         if (active) setIsLoadingActivity(false);
       }
     }
-
-    loadLiveActivity();
+    loadData();
     return () => {
       active = false;
     };
   }, [isOpen, user]);
 
-  // ESC closes modal mode only
+  // ESC closes modal mode
   useEffect(() => {
     if (mode !== 'modal') return;
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isOpen) onClose();
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, mode, onClose]);
 
-  const activeProfile = useMemo(() => {
-    return profiles.find((p) => p.id === activeProfileId) || profiles[0];
-  }, [profiles, activeProfileId]);
-
-  const currentAvatarConfig = useMemo(() => {
-    return AVATAR_PRESETS.find((a) => a.id === selectedAvatar) || AVATAR_PRESETS[0];
-  }, [selectedAvatar]);
-
-  const passwordEval = useMemo(() => evaluatePasswordStrength(newPassword), [newPassword]);
+  const activeProfile = useMemo(
+    () => profiles.find((p) => p.id === activeProfileId) || profiles[0],
+    [profiles, activeProfileId]
+  );
 
   if (!isOpen || !user) return null;
-
-  const memberSince = user.createdAt
-    ? new Date(user.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-    : '2026';
 
   const resolveShowMeta = (titleId: string) => {
     const live = catalogMap[titleId];
@@ -360,43 +467,27 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         title: live.title,
         backdrop: live.backdrop,
         maturity: live.maturity,
-        genres: live.genres || [],
         durationOrSeasons: live.durationOrSeasons
       };
     }
-    const fallback = FALLBACK_CATALOG_MAP[titleId];
-    if (fallback) return fallback;
-    return {
-      title: titleId.replace(/[-_]/g, ' ').toUpperCase(),
-      backdrop: '/assets/ajnabee-hero-backdrop.jpg',
-      maturity: 'U/A 13+',
-      genres: ['Oldverse Original'],
-      durationOrSeasons: 'Original Series'
-    };
+    return (
+      FALLBACK_CATALOG_MAP[titleId] || {
+        title: titleId.replace(/[-_]/g, ' ').toUpperCase(),
+        backdrop: '/assets/ajnabee-hero-backdrop.jpg',
+        maturity: 'U/A 13+',
+        durationOrSeasons: 'Oldverse Original'
+      }
+    );
   };
 
   // --- Handlers ---
 
-  const toggleGenre = (genre: string) => {
-    setFavoriteGenres((prev) =>
-      prev.includes(genre) ? prev.filter((g) => g !== genre) : prev.length < 10 ? [...prev, genre] : prev
-    );
-  };
-
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setProfileSuccessMsg('');
-    setProfileErrorMsg('');
-
+    setProfileMsg(null);
     const cleanName = fullName.trim();
     if (cleanName.length < 2) {
-      setProfileErrorMsg('Display name must be at least 2 characters.');
-      return;
-    }
-
-    const cleanHandle = handle.trim().replace(/^@+/, '');
-    if (cleanHandle && !/^[a-zA-Z0-9._-]+$/.test(cleanHandle)) {
-      setProfileErrorMsg('Handle can only contain letters, numbers, dots, hyphens, and underscores.');
+      setProfileMsg({ type: 'error', text: 'Please enter at least 2 characters for your name.' });
       return;
     }
 
@@ -407,25 +498,20 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           ? { ...p, name: cleanName.split(' ')[0] || p.name, avatarId: selectedAvatar, language: displayLanguage }
           : p
       );
-
       await updateProfile({
         fullName: cleanName,
         avatarId: selectedAvatar,
-        bio: bio.trim(),
-        handle: cleanHandle || undefined,
         displayLanguage,
         favoriteGenres,
         profiles: updatedProfiles
       });
-
       if (typeof window !== 'undefined') {
         localStorage.setItem('oldverse_user_avatar', selectedAvatar);
       }
-
-      setProfileSuccessMsg('Profile & preferences synced to your Oldverse account.');
-      setTimeout(() => setProfileSuccessMsg(''), 4000);
+      setProfileMsg({ type: 'success', text: 'Profile saved!' });
+      setTimeout(() => setProfileMsg(null), 3500);
     } catch (err: any) {
-      setProfileErrorMsg(err?.message || 'Failed to save profile changes.');
+      setProfileMsg({ type: 'error', text: err?.message || 'Could not save profile.' });
     } finally {
       setIsSavingProfile(false);
     }
@@ -435,22 +521,21 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     const target = profiles.find((p) => p.id === profileId);
     if (!target) return;
     setIsSavingProfiles(true);
-    setProfilesFeedback(null);
+    setProfilesMsg(null);
     try {
       await updateProfile({
         activeProfileId: target.id,
         avatarId: target.avatarId,
         kidsMode: target.isKids,
-        maturityRating: target.maturityRating,
-        displayLanguage: target.language
+        maturityRating: target.maturityRating
       });
       if (typeof window !== 'undefined') {
         localStorage.setItem('oldverse_user_avatar', target.avatarId);
       }
-      setProfilesFeedback({ type: 'success', text: `Switched active viewer profile to "${target.name}".` });
-      setTimeout(() => setProfilesFeedback(null), 3500);
+      setProfilesMsg({ type: 'success', text: `Switched to "${target.name}".` });
+      setTimeout(() => setProfilesMsg(null), 3000);
     } catch (err: any) {
-      setProfilesFeedback({ type: 'error', text: err?.message || 'Failed to switch profile.' });
+      setProfilesMsg({ type: 'error', text: err?.message || 'Could not switch profile.' });
     } finally {
       setIsSavingProfiles(false);
     }
@@ -459,36 +544,33 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const handleAddProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newProfileName.trim();
-    if (!trimmed) {
-      setProfilesFeedback({ type: 'error', text: 'Please enter a profile name.' });
-      return;
-    }
+    if (!trimmed) return;
     if (profiles.length >= 5) {
-      setProfilesFeedback({ type: 'error', text: 'Maximum of 5 viewer profiles reached.' });
+      setProfilesMsg({ type: 'error', text: 'You can add up to 5 profiles.' });
       return;
     }
 
     setIsSavingProfiles(true);
-    setProfilesFeedback(null);
+    setProfilesMsg(null);
     try {
       const created: ViewerProfile = {
         id: `prof-${Date.now()}`,
-        name: trimmed.slice(0, 32),
-        avatarId: newProfileKids ? 'kids' : newProfileAvatar,
+        name: trimmed.slice(0, 24),
+        avatarId: newProfileKids ? 'kids-sky' : newProfileAvatar,
         isKids: newProfileKids,
-        maturityRating: newProfileKids ? 'U/A 7+' : newProfileMaturity,
+        maturityRating: newProfileKids ? 'U/A 7+' : 'A 18+',
         language: displayLanguage
       };
-      const nextProfiles = [...profiles, created];
-      await updateProfile({ profiles: nextProfiles });
-      setProfiles(nextProfiles);
+      const next = [...profiles, created];
+      await updateProfile({ profiles: next });
+      setProfiles(next);
       setNewProfileName('');
       setNewProfileKids(false);
       setIsAddingProfile(false);
-      setProfilesFeedback({ type: 'success', text: `Created viewer profile "${created.name}".` });
-      setTimeout(() => setProfilesFeedback(null), 3500);
+      setProfilesMsg({ type: 'success', text: `Added profile "${created.name}".` });
+      setTimeout(() => setProfilesMsg(null), 3000);
     } catch (err: any) {
-      setProfilesFeedback({ type: 'error', text: err?.message || 'Could not add viewer profile.' });
+      setProfilesMsg({ type: 'error', text: err?.message || 'Could not add profile.' });
     } finally {
       setIsSavingProfiles(false);
     }
@@ -497,75 +579,54 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const handleDeleteProfile = async (profileId: string) => {
     if (profileId === 'primary' || profiles.length <= 1) return;
     setIsSavingProfiles(true);
-    setProfilesFeedback(null);
     try {
-      const nextProfiles = profiles.filter((p) => p.id !== profileId);
-      const nextActive = activeProfileId === profileId ? nextProfiles[0].id : activeProfileId;
-      await updateProfile({ profiles: nextProfiles, activeProfileId: nextActive });
-      setProfiles(nextProfiles);
+      const next = profiles.filter((p) => p.id !== profileId);
+      const nextActive = activeProfileId === profileId ? next[0].id : activeProfileId;
+      await updateProfile({ profiles: next, activeProfileId: nextActive });
+      setProfiles(next);
       setActiveProfileId(nextActive);
-      setProfilesFeedback({ type: 'success', text: 'Viewer profile removed.' });
-      setTimeout(() => setProfilesFeedback(null), 3000);
-    } catch (err: any) {
-      setProfilesFeedback({ type: 'error', text: err?.message || 'Failed to remove profile.' });
+      setProfilesMsg({ type: 'success', text: 'Profile removed.' });
+      setTimeout(() => setProfilesMsg(null), 3000);
     } finally {
       setIsSavingProfiles(false);
     }
   };
 
-  const handleSaveMaturity = async (nextRating: typeof maturityRating, nextKids: boolean) => {
+  const handleUpdateKidsAndAge = async (nextRating: typeof maturityRating, nextKids: boolean) => {
     setMaturityRating(nextRating);
     setKidsMode(nextKids);
-    setIsSavingProfiles(true);
-    setProfilesFeedback(null);
     try {
       await updateProfile({ maturityRating: nextRating, kidsMode: nextKids });
-      setProfilesFeedback({ type: 'success', text: 'Parental & maturity settings saved.' });
-      setTimeout(() => setProfilesFeedback(null), 3000);
-    } catch (err: any) {
-      setProfilesFeedback({ type: 'error', text: err?.message || 'Failed to update parental settings.' });
-    } finally {
-      setIsSavingProfiles(false);
+      setProfilesMsg({ type: 'success', text: 'Parental settings updated.' });
+      setTimeout(() => setProfilesMsg(null), 2500);
+    } catch {
+      setProfilesMsg({ type: 'error', text: 'Could not save parental setting.' });
     }
   };
 
-  const handleRemoveHistoryItem = async (titleId: string) => {
-    try {
-      await playbackApi.removeProgress(titleId);
-      setWatchHistory((prev) => prev.filter((item) => item.titleId !== titleId));
-      setActivityFeedback('Removed from viewing history.');
-      setTimeout(() => setActivityFeedback(''), 3000);
-    } catch {
-      setActivityFeedback('Could not remove item right now.');
-    }
+  const handleRemoveHistory = async (titleId: string) => {
+    await playbackApi.removeProgress(titleId).catch(() => {});
+    setWatchHistory((prev) => prev.filter((item) => item.titleId !== titleId));
+    setActivityMsg('Removed from watch history.');
+    setTimeout(() => setActivityMsg(''), 2500);
   };
 
   const handleClearHistory = async () => {
-    if (!window.confirm('Clear your entire viewing history and Continue Watching progress?')) return;
-    try {
-      await playbackApi.clearHistory();
-      setWatchHistory([]);
-      setActivityFeedback('Viewing history cleared.');
-      setTimeout(() => setActivityFeedback(''), 3000);
-    } catch {
-      setActivityFeedback('Could not clear viewing history.');
-    }
+    if (!window.confirm('Clear all watch history?')) return;
+    await playbackApi.clearHistory().catch(() => {});
+    setWatchHistory([]);
+    setActivityMsg('Watch history cleared.');
+    setTimeout(() => setActivityMsg(''), 2500);
   };
 
-  const handleRemoveFromMyList = async (titleId: string) => {
-    const nextIds = myListIds.filter((id) => id !== titleId);
-    setMyListIds(nextIds);
-    onMyListChange?.(nextIds);
-    try {
-      await updateProfile({ myListIds: nextIds });
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('oldverse_my_list', JSON.stringify(nextIds));
-      }
-      setActivityFeedback('Updated your saved watchlist.');
-      setTimeout(() => setActivityFeedback(''), 3000);
-    } catch {
-      setActivityFeedback('Failed to sync watchlist removal.');
+  const handleRemoveMyList = async (titleId: string) => {
+    const next = myListIds.filter((id) => id !== titleId);
+    setMyListIds(next);
+    onMyListChange?.(next);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('oldverse_my_list', JSON.stringify(next));
     }
+    await updateProfile({ myListIds: next }).catch(() => {});
   };
 
   const handleWatchTitle = (titleId: string) => {
@@ -577,11 +638,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
     }
   };
 
-  const handleSavePlayback = async () => {
-    setIsSavingPlayback(true);
-    setPlaybackFeedback(null);
+  const handleSaveSettings = async () => {
+    setIsSavingSettings(true);
+    setSettingsMsg(null);
     try {
-      await updateProfile({ playback });
+      await updateProfile({ playback, notifications });
       if (typeof window !== 'undefined') {
         localStorage.setItem('oldverse_playback_quality', playback.quality);
         localStorage.setItem('oldverse_preferred_audio', playback.audio);
@@ -591,112 +652,77 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         localStorage.setItem('oldverse_autoplay_previews', String(playback.autoplayPreviews));
         localStorage.setItem('oldverse_skip_intro', String(playback.skipIntro));
       }
-      setPlaybackFeedback({ type: 'success', text: 'Playback & accessibility preferences saved.' });
-      setTimeout(() => setPlaybackFeedback(null), 3500);
+      setSettingsMsg({ type: 'success', text: 'Settings saved!' });
+      setTimeout(() => setSettingsMsg(null), 3000);
     } catch (err: any) {
-      setPlaybackFeedback({ type: 'error', text: err?.message || 'Failed to save playback settings.' });
+      setSettingsMsg({ type: 'error', text: err?.message || 'Failed to save settings.' });
     } finally {
-      setIsSavingPlayback(false);
-    }
-  };
-
-  const handleToggleNotification = async (key: keyof NotificationPreferences) => {
-    const next = { ...notifications, [key]: !notifications[key] };
-    setNotifications(next);
-    try {
-      await updateProfile({ notifications: next });
-      setNotifFeedback('Notification preference saved.');
-      setTimeout(() => setNotifFeedback(''), 2500);
-    } catch {
-      setNotifications(notifications);
+      setIsSavingSettings(false);
     }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setPasswordSuccessMsg('');
-    setPasswordErrorMsg('');
-
+    setPasswordMsg(null);
     if (newPassword !== confirmPassword) {
-      setPasswordErrorMsg('New passwords do not match.');
+      setPasswordMsg({ type: 'error', text: 'New passwords do not match.' });
       return;
     }
-    if (passwordEval.score < 4) {
-      setPasswordErrorMsg('Password must be 8+ characters with uppercase, lowercase, number, and special character.');
+    if (newPassword.length < 8) {
+      setPasswordMsg({ type: 'error', text: 'Password must be at least 8 characters long.' });
       return;
     }
 
     setIsUpdatingPassword(true);
     try {
-      const res = await authApi.changePassword({ currentPassword, newPassword });
-      setPasswordSuccessMsg(res.message || 'Password updated successfully.');
+      await authApi.changePassword({ currentPassword, newPassword });
+      setPasswordMsg({ type: 'success', text: 'Password updated successfully!' });
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
-      setPasswordErrorMsg(err?.message || 'Failed to update password. Verify your current password.');
+      setPasswordMsg({ type: 'error', text: err?.message || 'Current password is incorrect.' });
     } finally {
       setIsUpdatingPassword(false);
     }
   };
 
   const handleLogoutAllDevices = async () => {
-    if (!window.confirm('Sign out from all browsers and devices signed into your Oldverse account?')) return;
-    setIsSigningOutAll(true);
+    if (!window.confirm('Sign out from all devices?')) return;
     try {
       await authApi.logoutAll();
-      await logout();
-    } catch {
-      await logout();
     } finally {
-      setIsSigningOutAll(false);
+      await logout();
     }
   };
 
-  const handleExportAccountData = () => {
-    const exportPayload = {
-      exportedAt: new Date().toISOString(),
-      platform: 'TheOldverse TV',
-      account: {
-        id: user.id,
-        fullName: user.fullName,
-        email: user.email,
-        emailVerified: user.emailVerified,
-        role: user.role,
-        createdAt: user.createdAt
-      },
-      preferences: user.preferences || null,
-      viewingHistory: watchHistory
-    };
-
-    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `theoldverse-account-data-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const navItems: Array<{ id: AccountTab; label: string; icon: React.ReactNode; badge?: string }> = [
+  const tabs: Array<{ id: AccountTab; label: string; badge?: string; icon: React.ReactNode }> = [
     {
       id: 'profile',
-      label: 'Profile & Identity',
+      label: 'My Profile',
       icon: (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
           <circle cx="12" cy="7" r="4" />
         </svg>
       )
     },
     {
+      id: 'watchlist',
+      label: 'My List & History',
+      badge: `${myListIds.length + watchHistory.length}`,
+      icon: (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+        </svg>
+      )
+    },
+    {
       id: 'profiles',
-      label: 'Profiles & Parental',
+      label: 'Profiles & Kids',
       badge: `${profiles.length}`,
       icon: (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
           <circle cx="9" cy="7" r="4" />
           <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
@@ -705,31 +731,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       )
     },
     {
-      id: 'activity',
-      label: 'History & My List',
-      badge: `${watchHistory.length + myListIds.length}`,
+      id: 'settings',
+      label: 'Settings & Security',
       icon: (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-          <circle cx="12" cy="12" r="10" />
-          <polyline points="12 6 12 12 16 14" />
-        </svg>
-      )
-    },
-    {
-      id: 'playback',
-      label: 'Playback & Subtitles',
-      icon: (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-          <polygon points="5 3 19 12 5 21 5 3" />
-        </svg>
-      )
-    },
-    {
-      id: 'security',
-      label: 'Security & Privacy',
-      icon: (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" />
         </svg>
       )
     }
@@ -740,22 +747,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       className={`ov-account-shell ${mode === 'page' ? 'mode-page' : 'mode-modal'}`}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Top Header Bar */}
+      {/* Clean Top Bar */}
       <div className="ov-account-topbar">
         <div className="ov-account-topbar-left">
-          <div
-            className="ov-account-mini-avatar"
-            style={{ background: currentAvatarConfig.bg, color: currentAvatarConfig.text }}
-          >
-            {currentAvatarConfig.icon || getInitials(user.fullName)}
-          </div>
-          <div>
-            <h2 className="ov-account-title">
-              <span>Account &amp; Profile Center</span>
-              {kidsMode && <span className="ov-pill ov-pill-kids">Kids Mode</span>}
-            </h2>
+          <AvatarFigure avatarId={selectedAvatar} size={42} rounded="circle" />
+          <div style={{ minWidth: 0 }}>
+            <h2 className="ov-account-title">My Account</h2>
             <p className="ov-account-subtitle">
-              {user.email} &bull; Active profile: <strong style={{ color: '#E4E4E7' }}>{activeProfile?.name || user.fullName}</strong>
+              {activeProfile?.name || user.fullName} &bull; {user.email}
             </p>
           </div>
         </div>
@@ -763,16 +762,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         <div className="ov-account-topbar-actions">
           {mode === 'modal' && (
             <Link href="/account" onClick={onClose} className="ov-icon-btn">
-              <span>Full Page View</span>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
+              Full Page
             </Link>
           )}
           {mode === 'modal' && (
-            <button type="button" onClick={onClose} className="ov-close-btn" aria-label="Close Account Modal">
+            <button type="button" onClick={onClose} className="ov-close-btn" aria-label="Close">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
                 <line x1="18" y1="6" x2="6" y2="18" />
                 <line x1="6" y1="6" x2="18" y2="18" />
@@ -782,227 +776,129 @@ export const AccountModal: React.FC<AccountModalProps> = ({
         </div>
       </div>
 
-      {/* Main Split Area */}
+      {/* Main Navigation + Content */}
       <div className="ov-account-body">
-        {/* Sidebar Navigation */}
-        <aside className="ov-account-sidebar" aria-label="Account Sections">
-          {navItems.map((item) => (
+        <aside className="ov-account-sidebar" aria-label="Account sections">
+          {tabs.map((tab) => (
             <button
-              key={item.id}
+              key={tab.id}
               type="button"
-              className={`ov-nav-btn ${activeTab === item.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(item.id)}
+              className={`ov-nav-btn ${activeTab === tab.id ? 'active' : ''}`}
+              onClick={() => setActiveTab(tab.id)}
             >
-              {item.icon}
-              <span>{item.label}</span>
-              {item.badge && <span className="ov-nav-badge">{item.badge}</span>}
+              {tab.icon}
+              <span>{tab.label}</span>
+              {tab.badge && <span className="ov-nav-badge">{tab.badge}</span>}
             </button>
           ))}
-
-          <div className="ov-sidebar-divider" />
-
-          {['ADMIN', 'OWNER', 'EDITOR', 'MODERATOR'].includes(user.role) && (
-            <Link href="/studio" onClick={mode === 'modal' ? onClose : undefined} className="ov-nav-btn" style={{ textDecoration: 'none' }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
-                <rect x="3" y="3" width="7" height="7" />
-                <rect x="14" y="3" width="7" height="7" />
-                <rect x="14" y="14" width="7" height="7" />
-                <rect x="3" y="14" width="7" height="7" />
-              </svg>
-              <span>Oldverse Studio</span>
-            </Link>
-          )}
-
-          <div className="ov-sidebar-meta">
-            <div style={{ color: '#D4D4D8', fontWeight: 600, marginBottom: '2px' }}>TheOldverse ID</div>
-            <div>Member since {memberSince}</div>
-            <div style={{ color: user.emailVerified ? '#34D399' : '#FBBF24', marginTop: '4px' }}>
-              {user.emailVerified ? '● Email Verified' : '● Verification Pending'}
-            </div>
-          </div>
         </aside>
 
-        {/* Active Tab Content */}
         <div className="ov-account-content">
           {/* ================================================================
-              TAB 1: PROFILE & IDENTITY
+              1. MY PROFILE
               ================================================================ */}
           {activeTab === 'profile' && (
             <>
-              {/* Hero Identity Card */}
-              <div className="ov-hero-card">
-                <div className="ov-hero-top">
-                  <div
-                    className="ov-hero-avatar"
-                    style={{ background: currentAvatarConfig.bg, color: currentAvatarConfig.text }}
-                  >
-                    {currentAvatarConfig.icon || getInitials(fullName || user.fullName)}
+              <div className="ov-profile-banner">
+                <AvatarFigure avatarId={selectedAvatar} size={74} rounded="circle" />
+                <div className="ov-profile-banner-info">
+                  <div className="ov-profile-name-row">
+                    <h3 className="ov-profile-name">{fullName || user.fullName}</h3>
+                    {user.emailVerified && <span className="ov-pill ov-pill-verified">✓ Verified</span>}
+                    {kidsMode && <span className="ov-pill ov-pill-kids">Kids Mode</span>}
                   </div>
-                  <div className="ov-hero-info">
-                    <div className="ov-hero-name-row">
-                      <h3 className="ov-hero-name">{fullName || user.fullName}</h3>
-                      {user.emailVerified && (
-                        <span className="ov-pill ov-pill-verified">✓ Verified</span>
-                      )}
-                      {user.role !== 'USER' && (
-                        <span className="ov-pill ov-pill-role">{user.role}</span>
-                      )}
-                    </div>
-                    <p className="ov-hero-handle">
-                      @{handle || 'member'} &bull; {user.email} &bull; Joined {memberSince}
-                    </p>
-                    {bio.trim() ? (
-                      <p className="ov-hero-bio">{bio}</p>
-                    ) : (
-                      <p className="ov-hero-bio" style={{ color: '#71717A', fontStyle: 'italic' }}>
-                        Add a short bio or cinema tagline to personalize your Oldverse profile.
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Live OTT Stats */}
-                <div className="ov-stats-grid">
-                  <div className="ov-stat-box">
-                    <div className="ov-stat-label">My Watchlist</div>
-                    <div className="ov-stat-value">{myListIds.length} Titles</div>
-                  </div>
-                  <div className="ov-stat-box">
-                    <div className="ov-stat-label">Watched</div>
-                    <div className="ov-stat-value">{watchHistory.length} Items</div>
-                  </div>
-                  <div className="ov-stat-box">
-                    <div className="ov-stat-label">Viewer Profiles</div>
-                    <div className="ov-stat-value">{profiles.length} / 5</div>
-                  </div>
-                  <div className="ov-stat-box">
-                    <div className="ov-stat-label">Maturity Limit</div>
-                    <div className="ov-stat-value">{kidsMode ? 'Kids Safe' : maturityRating}</div>
-                  </div>
+                  <p className="ov-profile-email">{user.email}</p>
                 </div>
               </div>
 
-              {/* Profile Details Form */}
               <form onSubmit={handleSaveProfile} className="ov-card">
                 <div className="ov-card-header">
                   <div>
-                    <h4 className="ov-card-title">Personal Profile Details</h4>
-                    <p className="ov-card-desc">Update your display name, handle, avatar, language, and taste preferences.</p>
+                    <h4 className="ov-card-title">Choose Your Avatar</h4>
+                    <p className="ov-card-desc">Pick a profile icon that appears across Oldverse TV.</p>
                   </div>
                 </div>
 
-                {/* Avatar Picker */}
-                <div className="ov-field">
-                  <label className="ov-label">Choose Profile Avatar</label>
-                  <div className="ov-avatar-grid">
-                    {AVATAR_PRESETS.map((av) => {
-                      const isSelected = selectedAvatar === av.id;
-                      return (
-                        <button
-                          key={av.id}
-                          type="button"
-                          className={`ov-avatar-choice ${isSelected ? 'selected' : ''}`}
-                          onClick={() => setSelectedAvatar(av.id)}
-                          title={av.name}
-                        >
-                          <div className="ov-avatar-swatch" style={{ background: av.bg, color: av.text }}>
-                            {av.icon || getInitials(fullName || user.fullName)}
-                          </div>
-                          <span className="ov-avatar-label">{av.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="ov-avatar-grid">
+                  {AVATAR_PRESETS.map((av) => {
+                    const selected = selectedAvatar === av.id;
+                    return (
+                      <button
+                        key={av.id}
+                        type="button"
+                        className={`ov-avatar-option ${selected ? 'selected' : ''}`}
+                        onClick={() => setSelectedAvatar(av.id)}
+                      >
+                        <AvatarFigure avatarId={av.id} size={54} rounded="circle" />
+                        <span className="ov-avatar-label">{av.name}</span>
+                      </button>
+                    );
+                  })}
                 </div>
 
                 <div className="ov-form-grid">
                   <div className="ov-field">
-                    <label className="ov-label" htmlFor="ov-fullname">Display Name</label>
+                    <label className="ov-label" htmlFor="ov-name">Your Name</label>
                     <input
-                      id="ov-fullname"
+                      id="ov-name"
                       type="text"
                       className="ov-input"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       required
                       minLength={2}
-                      maxLength={100}
-                      placeholder="Your full name"
+                      placeholder="Enter your name"
                     />
                   </div>
 
                   <div className="ov-field">
-                    <label className="ov-label" htmlFor="ov-handle">Profile Handle</label>
-                    <input
-                      id="ov-handle"
-                      type="text"
-                      className="ov-input"
-                      value={handle}
-                      onChange={(e) => setHandle(e.target.value.replace(/^@+/, ''))}
-                      maxLength={30}
-                      placeholder="yourhandle"
-                    />
-                  </div>
-
-                  <div className="ov-field">
-                    <label className="ov-label" htmlFor="ov-email">Registered Email</label>
-                    <input id="ov-email" type="email" className="ov-input" value={user.email} disabled />
-                  </div>
-
-                  <div className="ov-field">
-                    <label className="ov-label" htmlFor="ov-lang">Interface Language</label>
+                    <label className="ov-label" htmlFor="ov-language">App Language</label>
                     <select
-                      id="ov-lang"
+                      id="ov-language"
                       className="ov-select"
                       value={displayLanguage}
                       onChange={(e) => setDisplayLanguage(e.target.value as 'en' | 'hi')}
                     >
-                      <option value="en">English (Global)</option>
+                      <option value="en">English</option>
                       <option value="hi">हिन्दी (Hindi)</option>
                     </select>
                   </div>
 
                   <div className="ov-field full">
-                    <label className="ov-label" htmlFor="ov-bio">
-                      Bio / Cinema Tagline <span style={{ color: '#71717A', fontWeight: 400 }}>({bio.length}/180)</span>
-                    </label>
-                    <textarea
-                      id="ov-bio"
-                      className="ov-textarea"
-                      value={bio}
-                      onChange={(e) => setBio(e.target.value.slice(0, 180))}
-                      placeholder="e.g., Late-night noir thrillers, indie dramas, and chai."
-                    />
+                    <label className="ov-label">What Do You Like to Watch?</label>
+                    <div className="ov-chip-wrap">
+                      {GENRE_OPTIONS.map((genre) => {
+                        const selected = favoriteGenres.includes(genre);
+                        return (
+                          <button
+                            key={genre}
+                            type="button"
+                            className={`ov-chip ${selected ? 'selected' : ''}`}
+                            onClick={() =>
+                              setFavoriteGenres((prev) =>
+                                prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre]
+                              )
+                            }
+                          >
+                            {selected ? '✓ ' : '+ '}
+                            {genre}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
-                {/* Taste & Favorite Genres */}
-                <div className="ov-field">
-                  <label className="ov-label">Favorite Genres (Personalizes Your Feed)</label>
-                  <div className="ov-chip-wrap">
-                    {GENRE_OPTIONS.map((genre) => {
-                      const active = favoriteGenres.includes(genre);
-                      return (
-                        <button
-                          key={genre}
-                          type="button"
-                          className={`ov-chip ${active ? 'selected' : ''}`}
-                          onClick={() => toggleGenre(genre)}
-                        >
-                          {active ? '✓ ' : '+ '}
-                          {genre}
-                        </button>
-                      );
-                    })}
+                {profileMsg && (
+                  <div className={`ov-banner ${profileMsg.type}`}>
+                    {profileMsg.type === 'success' ? '✓ ' : '! '}
+                    {profileMsg.text}
                   </div>
-                </div>
-
-                {profileSuccessMsg && <div className="ov-banner success">✓ {profileSuccessMsg}</div>}
-                {profileErrorMsg && <div className="ov-banner error">! {profileErrorMsg}</div>}
+                )}
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button type="submit" className="ov-btn-primary" disabled={isSavingProfile}>
-                    {isSavingProfile ? 'Saving Changes...' : 'Save Profile Changes'}
+                    {isSavingProfile ? 'Saving...' : 'Save Profile'}
                   </button>
                 </div>
               </form>
@@ -1010,17 +906,137 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           )}
 
           {/* ================================================================
-              TAB 2: VIEWER PROFILES & PARENTAL CONTROLS
+              2. MY LIST & WATCH HISTORY
+              ================================================================ */}
+          {activeTab === 'watchlist' && (
+            <>
+              {activityMsg && <div className="ov-banner success">✓ {activityMsg}</div>}
+
+              <div className="ov-card">
+                <div className="ov-card-header">
+                  <div>
+                    <h4 className="ov-card-title">My Saved List ({myListIds.length})</h4>
+                    <p className="ov-card-desc">Shows and series you saved to watch later.</p>
+                  </div>
+                </div>
+
+                {myListIds.length === 0 ? (
+                  <div className="ov-empty-box">
+                    No saved titles yet. Tap &ldquo;+&rdquo; on any show from Home to add it here.
+                  </div>
+                ) : (
+                  <div className="ov-media-list">
+                    {myListIds.map((titleId) => {
+                      const meta = resolveShowMeta(titleId);
+                      return (
+                        <div key={titleId} className="ov-media-row">
+                          <img src={meta.backdrop} alt={meta.title} className="ov-media-thumb" />
+                          <div className="ov-media-meta">
+                            <h5 className="ov-media-title">{meta.title}</h5>
+                            <p className="ov-media-sub">
+                              {meta.maturity} &bull; {meta.durationOrSeasons}
+                            </p>
+                          </div>
+                          <div className="ov-media-actions">
+                            <button
+                              type="button"
+                              className="ov-btn-primary"
+                              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+                              onClick={() => handleWatchTitle(titleId)}
+                            >
+                              ▶ Watch
+                            </button>
+                            <button
+                              type="button"
+                              className="ov-btn-secondary"
+                              style={{ padding: '7px 12px', fontSize: '0.8rem' }}
+                              onClick={() => handleRemoveMyList(titleId)}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="ov-card">
+                <div className="ov-card-header">
+                  <div>
+                    <h4 className="ov-card-title">Watch History</h4>
+                    <p className="ov-card-desc">Pick up right where you paused or clear your history.</p>
+                  </div>
+                  {watchHistory.length > 0 && (
+                    <button type="button" className="ov-btn-danger" onClick={handleClearHistory}>
+                      Clear History
+                    </button>
+                  )}
+                </div>
+
+                {isLoadingActivity ? (
+                  <div className="ov-empty-box">Loading watch history...</div>
+                ) : watchHistory.length === 0 ? (
+                  <div className="ov-empty-box">
+                    Nothing watched yet. Play any episode and your progress will appear here.
+                  </div>
+                ) : (
+                  <div className="ov-media-list">
+                    {watchHistory.map((item) => {
+                      const meta = resolveShowMeta(item.titleId);
+                      return (
+                        <div key={item.titleId} className="ov-media-row">
+                          <img src={meta.backdrop} alt={meta.title} className="ov-media-thumb" />
+                          <div className="ov-media-meta">
+                            <h5 className="ov-media-title">{meta.title}</h5>
+                            <p className="ov-media-sub">
+                              {formatSeconds(item.currentTime)} / {formatSeconds(item.duration)} &bull; {Math.round(item.progressPercent)}% watched
+                            </p>
+                            <div className="ov-progress-track">
+                              <div
+                                className="ov-progress-fill"
+                                style={{ width: `${Math.min(100, Math.max(5, item.progressPercent))}%` }}
+                              />
+                            </div>
+                          </div>
+                          <div className="ov-media-actions">
+                            <button
+                              type="button"
+                              className="ov-btn-primary"
+                              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+                              onClick={() => handleWatchTitle(item.titleId)}
+                            >
+                              ▶ Resume
+                            </button>
+                            <button
+                              type="button"
+                              className="ov-btn-secondary"
+                              style={{ padding: '7px 12px', fontSize: '0.8rem' }}
+                              onClick={() => handleRemoveHistory(item.titleId)}
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* ================================================================
+              3. PROFILES & KIDS
               ================================================================ */}
           {activeTab === 'profiles' && (
             <>
               <div className="ov-card">
                 <div className="ov-card-header">
                   <div>
-                    <h4 className="ov-card-title">Who&apos;s Watching — Viewer Profiles</h4>
-                    <p className="ov-card-desc">
-                      Create up to 5 personalized viewer profiles for family members with independent maturity limits.
-                    </p>
+                    <h4 className="ov-card-title">Who&apos;s Watching?</h4>
+                    <p className="ov-card-desc">Add up to 5 profiles for family members or kids.</p>
                   </div>
                   {profiles.length < 5 && !isAddingProfile && (
                     <button type="button" className="ov-btn-primary" onClick={() => setIsAddingProfile(true)}>
@@ -1031,27 +1047,24 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
                 <div className="ov-profiles-grid">
                   {profiles.map((prof) => {
-                    const av = AVATAR_PRESETS.find((a) => a.id === prof.avatarId) || AVATAR_PRESETS[0];
                     const isActive = prof.id === activeProfileId;
                     return (
                       <div key={prof.id} className={`ov-profile-tile ${isActive ? 'active' : ''}`}>
-                        <div className="ov-avatar-swatch" style={{ width: '58px', height: '58px', fontSize: '26px', background: av.bg }}>
-                          {av.icon || getInitials(prof.name)}
-                        </div>
+                        <AvatarFigure avatarId={prof.avatarId} size={62} rounded="circle" />
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#FFFFFF' }}>{prof.name}</div>
-                          <div style={{ fontSize: '0.73rem', color: '#A1A1AA', marginTop: '2px' }}>
-                            {prof.isKids ? 'Kids Profile • U/A 7+' : `Maturity: ${prof.maturityRating}`}
+                          <div style={{ fontWeight: 700, fontSize: '0.94rem', color: '#FFFFFF' }}>{prof.name}</div>
+                          <div style={{ fontSize: '0.75rem', color: '#9CA3AF', marginTop: '2px' }}>
+                            {prof.isKids ? 'Kids Profile' : prof.maturityRating}
                           </div>
                         </div>
-                        <div style={{ display: 'flex', gap: '6px', width: '100%', justifyContent: 'center', marginTop: '4px' }}>
+                        <div style={{ display: 'flex', gap: '6px', marginTop: '2px' }}>
                           {isActive ? (
-                            <span className="ov-pill ov-pill-verified">● Active</span>
+                            <span className="ov-pill ov-pill-verified">Active</span>
                           ) : (
                             <button
                               type="button"
                               className="ov-btn-secondary"
-                              style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+                              style={{ padding: '6px 12px', fontSize: '0.76rem' }}
                               disabled={isSavingProfiles}
                               onClick={() => handleSwitchProfile(prof.id)}
                             >
@@ -1062,11 +1075,11 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                             <button
                               type="button"
                               className="ov-btn-danger"
-                              style={{ padding: '6px 10px', fontSize: '0.75rem' }}
+                              style={{ padding: '6px 10px', fontSize: '0.76rem' }}
                               disabled={isSavingProfiles}
                               onClick={() => handleDeleteProfile(prof.id)}
                             >
-                              Remove
+                              Delete
                             </button>
                           )}
                         </div>
@@ -1081,14 +1094,13 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     style={{
                       padding: '16px',
                       borderRadius: '12px',
-                      background: 'rgba(255, 255, 255, 0.03)',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      background: 'rgba(255,255,255,0.04)',
+                      border: '1px solid rgba(255,255,255,0.1)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '14px'
                     }}
                   >
-                    <h5 style={{ margin: 0, fontSize: '0.9rem', color: '#FFFFFF' }}>Create New Viewer Profile</h5>
                     <div className="ov-form-grid">
                       <div className="ov-field">
                         <label className="ov-label">Profile Name</label>
@@ -1097,403 +1109,198 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                           className="ov-input"
                           value={newProfileName}
                           onChange={(e) => setNewProfileName(e.target.value)}
-                          placeholder="e.g., Family, Riya, Kids"
-                          maxLength={32}
+                          placeholder="e.g., Family or Kids"
+                          maxLength={24}
                           required
                         />
                       </div>
                       <div className="ov-field">
-                        <label className="ov-label">Avatar Style</label>
+                        <label className="ov-label">Choose Avatar</label>
                         <select
                           className="ov-select"
-                          value={newProfileAvatar}
+                          value={newProfileKids ? 'kids-sky' : newProfileAvatar}
                           onChange={(e) => setNewProfileAvatar(e.target.value)}
                           disabled={newProfileKids}
                         >
                           {AVATAR_PRESETS.map((a) => (
                             <option key={a.id} value={a.id}>
-                              {a.icon ? `${a.icon} ` : ''}{a.name}
+                              {a.name}
                             </option>
                           ))}
                         </select>
                       </div>
-                      <div className="ov-field">
-                        <label className="ov-label">Content Maturity Limit</label>
-                        <select
-                          className="ov-select"
-                          value={newProfileKids ? 'U/A 7+' : newProfileMaturity}
-                          onChange={(e) => setNewProfileMaturity(e.target.value as any)}
-                          disabled={newProfileKids}
-                        >
-                          {MATURITY_LEVELS.map((m) => (
-                            <option key={m.value} value={m.value}>{m.label}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="ov-field" style={{ justifyContent: 'center' }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.84rem', color: '#E4E4E7' }}>
-                          <input
-                            type="checkbox"
-                            checked={newProfileKids}
-                            onChange={(e) => setNewProfileKids(e.target.checked)}
-                            style={{ width: '16px', height: '16px', accentColor: '#E50914' }}
-                          />
-                          <span>Kids Profile (restricts mature titles automatically)</span>
-                        </label>
-                      </div>
                     </div>
+
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={newProfileKids}
+                        onChange={(e) => setNewProfileKids(e.target.checked)}
+                        style={{ width: '16px', height: '16px' }}
+                      />
+                      <span>Make this a Kids Profile (shows family-friendly content only)</span>
+                    </label>
+
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                       <button type="button" className="ov-btn-secondary" onClick={() => setIsAddingProfile(false)}>
                         Cancel
                       </button>
                       <button type="submit" className="ov-btn-primary" disabled={isSavingProfiles}>
-                        {isSavingProfiles ? 'Creating...' : 'Create Profile'}
+                        {isSavingProfiles ? 'Adding...' : 'Add Profile'}
                       </button>
                     </div>
                   </form>
                 )}
 
-                {profilesFeedback && (
-                  <div className={`ov-banner ${profilesFeedback.type}`}>
-                    {profilesFeedback.type === 'success' ? '✓' : '!'} {profilesFeedback.text}
+                {profilesMsg && (
+                  <div className={`ov-banner ${profilesMsg.type}`}>
+                    {profilesMsg.type === 'success' ? '✓ ' : '! '}
+                    {profilesMsg.text}
                   </div>
                 )}
               </div>
 
-              {/* Parental & Content Maturity Controls */}
               <div className="ov-card">
                 <div className="ov-card-header">
                   <div>
-                    <h4 className="ov-card-title">Parental Controls &amp; Maturity Rating</h4>
-                    <p className="ov-card-desc">Choose the maximum content rating allowed for your active viewing experience.</p>
+                    <h4 className="ov-card-title">Kids &amp; Age Controls</h4>
+                    <p className="ov-card-desc">Control what age ratings can be watched on this profile.</p>
                   </div>
                 </div>
 
                 <div className="ov-toggle-row">
                   <div>
-                    <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#FFFFFF' }}>Kids Safe Mode</div>
-                    <div style={{ fontSize: '0.76rem', color: '#8E8E98', marginTop: '2px' }}>
-                      Hides intense crime thrillers and mature noir series across the homepage.
+                    <div style={{ fontSize: '0.9rem', fontWeight: 600 }}>Kids Mode</div>
+                    <div style={{ fontSize: '0.78rem', color: '#9CA3AF', marginTop: '2px' }}>
+                      Keep browsing safe for younger viewers.
                     </div>
                   </div>
                   <button
                     type="button"
                     className={`ov-switch ${kidsMode ? 'on' : 'off'}`}
-                    onClick={() => handleSaveMaturity(kidsMode ? 'A 18+' : 'U/A 7+', !kidsMode)}
-                    aria-label="Toggle Kids Safe Mode"
+                    onClick={() => handleUpdateKidsAndAge(kidsMode ? 'A 18+' : 'U/A 7+', !kidsMode)}
+                    aria-label="Toggle Kids Mode"
                   >
                     <span className="ov-switch-knob" />
                   </button>
                 </div>
 
-                <div style={{ display: 'grid', gap: '8px' }}>
-                  {MATURITY_LEVELS.map((level) => {
-                    const selected = maturityRating === level.value;
-                    return (
-                      <button
-                        key={level.value}
-                        type="button"
-                        onClick={() => handleSaveMaturity(level.value, level.value === 'ALL' || level.value === 'U/A 7+')}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '12px',
-                          padding: '12px 15px',
-                          borderRadius: '10px',
-                          border: selected ? '1px solid #E50914' : '1px solid rgba(255, 255, 255, 0.08)',
-                          background: selected ? 'rgba(229, 9, 20, 0.1)' : 'rgba(255, 255, 255, 0.025)',
-                          color: '#FFFFFF',
-                          textAlign: 'left',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontSize: '0.86rem', fontWeight: 700 }}>{level.label}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#A1A1AA', marginTop: '2px' }}>{level.desc}</div>
-                        </div>
-                        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: selected ? '#E50914' : '#52525B' }}>
-                          {selected ? '● Selected' : 'Select'}
-                        </span>
-                      </button>
-                    );
-                  })}
+                <div className="ov-field">
+                  <label className="ov-label" htmlFor="ov-age-limit">Allowed Content Rating</label>
+                  <select
+                    id="ov-age-limit"
+                    className="ov-select"
+                    value={maturityRating}
+                    onChange={(e) => {
+                      const val = e.target.value as typeof maturityRating;
+                      handleUpdateKidsAndAge(val, val === 'ALL' || val === 'U/A 7+');
+                    }}
+                  >
+                    {AGE_RATINGS.map((r) => (
+                      <option key={r.value} value={r.value}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </>
           )}
 
           {/* ================================================================
-              TAB 3: VIEWING ACTIVITY & MY SAVED WATCHLIST
+              4. SETTINGS & SECURITY
               ================================================================ */}
-          {activeTab === 'activity' && (
+          {activeTab === 'settings' && (
             <>
-              {activityFeedback && <div className="ov-banner success">✓ {activityFeedback}</div>}
-
-              {/* Viewing Activity / Continue Watching */}
+              {/* Video, Audio & Subtitles */}
               <div className="ov-card">
                 <div className="ov-card-header">
                   <div>
-                    <h4 className="ov-card-title">Viewing Activity &amp; Continue Watching</h4>
-                    <p className="ov-card-desc">
-                      Titles you&apos;ve streamed on TheOldverse. Resume where you left off or remove titles from history.
-                    </p>
-                  </div>
-                  {watchHistory.length > 0 && (
-                    <button type="button" className="ov-btn-danger" onClick={handleClearHistory}>
-                      Clear All History
-                    </button>
-                  )}
-                </div>
-
-                {isLoadingActivity ? (
-                  <div className="ov-empty-box">Loading your viewing history...</div>
-                ) : watchHistory.length === 0 ? (
-                  <div className="ov-empty-box">
-                    <div style={{ fontSize: '1.3rem', marginBottom: '6px' }}>🎬</div>
-                    <div style={{ color: '#E4E4E7', fontWeight: 600 }}>No viewing activity yet</div>
-                    <div style={{ marginTop: '4px', fontSize: '0.8rem' }}>
-                      Start streaming any Oldverse Original and your watch progress will sync here automatically.
-                    </div>
-                  </div>
-                ) : (
-                  <div className="ov-media-list">
-                    {watchHistory.map((item) => {
-                      const meta = resolveShowMeta(item.titleId);
-                      return (
-                        <div key={item.titleId} className="ov-media-row">
-                          <img src={meta.backdrop} alt={meta.title} className="ov-media-thumb" />
-                          <div className="ov-media-meta">
-                            <h5 className="ov-media-title">{meta.title}</h5>
-                            <p className="ov-media-sub">
-                              {item.episodeTitle ? `${item.episodeTitle} • ` : ''}
-                              {formatSeconds(item.currentTime)} / {formatSeconds(item.duration)} ({Math.round(item.progressPercent)}%) &bull;{' '}
-                              {formatRelativeDate(item.lastWatchedAt)}
-                            </p>
-                            <div className="ov-progress-track">
-                              <div
-                                className="ov-progress-fill"
-                                style={{ width: `${Math.min(100, Math.max(4, item.progressPercent))}%` }}
-                              />
-                            </div>
-                          </div>
-                          <div className="ov-media-actions">
-                            <button
-                              type="button"
-                              className="ov-btn-primary"
-                              style={{ padding: '7px 13px', fontSize: '0.78rem' }}
-                              onClick={() => handleWatchTitle(item.titleId)}
-                            >
-                              ▶ Resume
-                            </button>
-                            <button
-                              type="button"
-                              className="ov-btn-secondary"
-                              style={{ padding: '7px 11px', fontSize: '0.78rem' }}
-                              onClick={() => handleRemoveHistoryItem(item.titleId)}
-                              title="Remove from history"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* My Saved Watchlist */}
-              <div className="ov-card">
-                <div className="ov-card-header">
-                  <div>
-                    <h4 className="ov-card-title">My Saved Watchlist ({myListIds.length})</h4>
-                    <p className="ov-card-desc">Your curated queue of Oldverse Originals, dramas, and thrillers.</p>
-                  </div>
-                </div>
-
-                {myListIds.length === 0 ? (
-                  <div className="ov-empty-box">
-                    <div style={{ color: '#E4E4E7', fontWeight: 600 }}>Your watchlist is empty</div>
-                    <div style={{ marginTop: '4px', fontSize: '0.8rem' }}>
-                      Click &ldquo;+ My List&rdquo; on any title from Home to bookmark it here across devices.
-                    </div>
-                  </div>
-                ) : (
-                  <div className="ov-media-list">
-                    {myListIds.map((titleId) => {
-                      const meta = resolveShowMeta(titleId);
-                      return (
-                        <div key={titleId} className="ov-media-row">
-                          <img src={meta.backdrop} alt={meta.title} className="ov-media-thumb" />
-                          <div className="ov-media-meta">
-                            <h5 className="ov-media-title">{meta.title}</h5>
-                            <p className="ov-media-sub">
-                              {meta.maturity} &bull; {meta.durationOrSeasons}
-                              {meta.genres.length > 0 ? ` • ${meta.genres.slice(0, 2).join(', ')}` : ''}
-                            </p>
-                          </div>
-                          <div className="ov-media-actions">
-                            <button
-                              type="button"
-                              className="ov-btn-primary"
-                              style={{ padding: '7px 13px', fontSize: '0.78rem' }}
-                              onClick={() => handleWatchTitle(titleId)}
-                            >
-                              ▶ Watch
-                            </button>
-                            <button
-                              type="button"
-                              className="ov-btn-secondary"
-                              style={{ padding: '7px 11px', fontSize: '0.78rem' }}
-                              onClick={() => handleRemoveFromMyList(titleId)}
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-
-          {/* ================================================================
-              TAB 4: PLAYBACK & ACCESSIBILITY
-              ================================================================ */}
-          {activeTab === 'playback' && (
-            <>
-              <div className="ov-card">
-                <div className="ov-card-header">
-                  <div>
-                    <h4 className="ov-card-title">Streaming Quality &amp; Data Usage</h4>
-                    <p className="ov-card-desc">Choose default video resolution for your Oldverse player sessions.</p>
-                  </div>
-                </div>
-
-                <div className="ov-quality-grid">
-                  {[
-                    { id: 'auto', title: 'Auto (Recommended)', sub: 'Adapts dynamically to your internet speed' },
-                    { id: '4k', title: '4K Ultra HD + HDR', sub: 'Cinema-grade clarity • ~7 GB/hr' },
-                    { id: '1080p', title: 'Full HD 1080p', sub: 'Crisp high definition • ~3 GB/hr' },
-                    { id: 'data-saver', title: 'Data Saver (480p)', sub: 'Low mobile data consumption • ~0.7 GB/hr' }
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`ov-quality-card ${playback.quality === opt.id ? 'selected' : ''}`}
-                      onClick={() => setPlayback((p) => ({ ...p, quality: opt.id as PlaybackPreferences['quality'] }))}
-                    >
-                      <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#FFFFFF' }}>{opt.title}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#A1A1AA', marginTop: '4px' }}>{opt.sub}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="ov-card">
-                <div className="ov-card-header">
-                  <div>
-                    <h4 className="ov-card-title">Audio, Subtitles &amp; Accessibility</h4>
-                    <p className="ov-card-desc">Customize soundtrack language and subtitle readability.</p>
+                    <h4 className="ov-card-title">Video &amp; Subtitles</h4>
+                    <p className="ov-card-desc">Adjust streaming quality, audio language, and subtitles.</p>
                   </div>
                 </div>
 
                 <div className="ov-form-grid">
                   <div className="ov-field">
-                    <label className="ov-label">Preferred Audio Language</label>
+                    <label className="ov-label">Video Quality</label>
+                    <select
+                      className="ov-select"
+                      value={playback.quality}
+                      onChange={(e) => setPlayback((p) => ({ ...p, quality: e.target.value as PlaybackPreferences['quality'] }))}
+                    >
+                      <option value="auto">Auto (Best for your network)</option>
+                      <option value="4k">4K Ultra HD</option>
+                      <option value="1080p">Full HD (1080p)</option>
+                      <option value="data-saver">Data Saver (480p)</option>
+                    </select>
+                  </div>
+
+                  <div className="ov-field">
+                    <label className="ov-label">Audio Language</label>
                     <select
                       className="ov-select"
                       value={playback.audio}
                       onChange={(e) => setPlayback((p) => ({ ...p, audio: e.target.value as PlaybackPreferences['audio'] }))}
                     >
-                      <option value="original">Original Language Track</option>
-                      <option value="hi">Hindi (Dolby Audio)</option>
+                      <option value="original">Original Audio</option>
+                      <option value="hi">Hindi</option>
                       <option value="en">English</option>
                     </select>
                   </div>
 
                   <div className="ov-field">
-                    <label className="ov-label">Default Subtitles / CC</label>
+                    <label className="ov-label">Subtitles</label>
                     <select
                       className="ov-select"
                       value={playback.subtitles}
                       onChange={(e) => setPlayback((p) => ({ ...p, subtitles: e.target.value as PlaybackPreferences['subtitles'] }))}
                     >
                       <option value="off">Off</option>
-                      <option value="en">English (CC)</option>
+                      <option value="en">English</option>
                       <option value="hi">हिन्दी (Hindi)</option>
+                    </select>
+                  </div>
+
+                  <div className="ov-field">
+                    <label className="ov-label">Subtitle Size</label>
+                    <select
+                      className="ov-select"
+                      value={playback.subtitleSize}
+                      onChange={(e) => setPlayback((p) => ({ ...p, subtitleSize: e.target.value as PlaybackPreferences['subtitleSize'] }))}
+                    >
+                      <option value="small">Small</option>
+                      <option value="medium">Medium</option>
+                      <option value="large">Large</option>
                     </select>
                   </div>
                 </div>
 
-                <div className="ov-field">
-                  <label className="ov-label">Subtitle Text Size</label>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {(['small', 'medium', 'large'] as const).map((sz) => (
-                      <button
-                        key={sz}
-                        type="button"
-                        className={`ov-chip ${playback.subtitleSize === sz ? 'selected' : ''}`}
-                        onClick={() => setPlayback((p) => ({ ...p, subtitleSize: sz }))}
-                      >
-                        {sz.charAt(0).toUpperCase() + sz.slice(1)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Live Subtitle Preview */}
                 <div className="ov-sub-preview">
-                  <div style={{ fontSize: '0.68rem', color: '#71717A', marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                    Live Subtitle Preview
-                  </div>
+                  <span style={{ fontSize: '0.72rem', color: '#9CA3AF' }}>Subtitle Preview</span>
                   <span
                     className="ov-sub-preview-text"
                     style={{
                       fontSize:
                         playback.subtitleSize === 'small'
-                          ? '0.82rem'
+                          ? '0.84rem'
                           : playback.subtitleSize === 'large'
-                          ? '1.22rem'
+                          ? '1.2rem'
                           : '1rem'
                     }}
                   >
-                    &ldquo;Kabhi-kabhi, sabse khoobsurat kahaaniyaan ajnabiyon se hi shuru hoti hain.&rdquo;
+                    &ldquo;Some stories begin with a single moment.&rdquo;
                   </span>
-                </div>
-              </div>
-
-              <div className="ov-card">
-                <div className="ov-card-header">
-                  <div>
-                    <h4 className="ov-card-title">Binge &amp; Autoplay Controls</h4>
-                  </div>
                 </div>
 
                 {[
-                  {
-                    key: 'autoplayNext' as const,
-                    title: 'Autoplay Next Episode',
-                    desc: 'Automatically start the next episode when credits roll.'
-                  },
-                  {
-                    key: 'autoplayPreviews' as const,
-                    title: 'Autoplay Trailer Previews',
-                    desc: 'Play muted cinematic previews while browsing titles on Home.'
-                  },
-                  {
-                    key: 'skipIntro' as const,
-                    title: 'Smart Skip Intro & Recaps',
-                    desc: 'Automatically offer quick skip during opening title sequences.'
-                  }
+                  { key: 'autoplayNext' as const, title: 'Autoplay Next Episode', desc: 'Automatically start the next episode when one finishes.' },
+                  { key: 'skipIntro' as const, title: 'Skip Intro Button', desc: 'Show quick skip button during opening titles.' }
                 ].map((item) => (
                   <div key={item.key} className="ov-toggle-row">
                     <div>
-                      <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#FFFFFF' }}>{item.title}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#8E8E98', marginTop: '2px' }}>{item.desc}</div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: 600 }}>{item.title}</div>
+                      <div style={{ fontSize: '0.77rem', color: '#9CA3AF', marginTop: '2px' }}>{item.desc}</div>
                     </div>
                     <button
                       type="button"
@@ -1506,263 +1313,135 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   </div>
                 ))}
 
-                {playbackFeedback && (
-                  <div className={`ov-banner ${playbackFeedback.type}`}>
-                    {playbackFeedback.type === 'success' ? '✓' : '!'} {playbackFeedback.text}
+                {/* Notifications */}
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <h4 className="ov-card-title">Notifications</h4>
+                  {[
+                    { key: 'newReleases' as const, title: 'New Episodes & Releases', desc: 'Get notified when new Oldverse Originals drop.' },
+                    { key: 'recommendations' as const, title: 'Show Recommendations', desc: 'Picks based on what you enjoy watching.' }
+                  ].map((item) => (
+                    <div key={item.key} className="ov-toggle-row">
+                      <div>
+                        <div style={{ fontSize: '0.88rem', fontWeight: 600 }}>{item.title}</div>
+                        <div style={{ fontSize: '0.77rem', color: '#9CA3AF', marginTop: '2px' }}>{item.desc}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className={`ov-switch ${notifications[item.key] ? 'on' : 'off'}`}
+                        onClick={() => setNotifications((n) => ({ ...n, [item.key]: !n[item.key] }))}
+                        aria-label={item.title}
+                      >
+                        <span className="ov-switch-knob" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {settingsMsg && (
+                  <div className={`ov-banner ${settingsMsg.type}`}>
+                    {settingsMsg.type === 'success' ? '✓ ' : '! '}
+                    {settingsMsg.text}
                   </div>
                 )}
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    className="ov-btn-primary"
-                    disabled={isSavingPlayback}
-                    onClick={handleSavePlayback}
-                  >
-                    {isSavingPlayback ? 'Saving...' : 'Save Playback Preferences'}
+                  <button type="button" className="ov-btn-primary" disabled={isSavingSettings} onClick={handleSaveSettings}>
+                    {isSavingSettings ? 'Saving...' : 'Save Settings'}
                   </button>
                 </div>
               </div>
-            </>
-          )}
 
-          {/* ================================================================
-              TAB 5: SECURITY, NOTIFICATIONS & PRIVACY
-              ================================================================ */}
-          {activeTab === 'security' && (
-            <>
-              {/* Notifications Preferences */}
-              <div className="ov-card">
-                <div className="ov-card-header">
-                  <div>
-                    <h4 className="ov-card-title">Notification Preferences</h4>
-                    <p className="ov-card-desc">Control what alerts and release updates you receive from TheOldverse.</p>
-                  </div>
-                  {notifFeedback && <span style={{ fontSize: '0.76rem', color: '#34D399', fontWeight: 600 }}>✓ {notifFeedback}</span>}
-                </div>
-
-                {[
-                  { key: 'newReleases' as const, title: 'New Originals & Episode Drops', desc: 'Get alerted when new episodes of Ajnabee, Kirdar Aur Khat, and Nishaan premiere.' },
-                  { key: 'recommendations' as const, title: 'Personalized Recommendations', desc: 'Curated picks based on your favorite genres and viewing history.' },
-                  { key: 'watchlistUpdates' as const, title: 'Watchlist & Continue Watching Reminders', desc: 'Helpful nudges when saved shows release new scenes.' },
-                  { key: 'securityAlerts' as const, title: 'Account Security Alerts', desc: 'Important notifications about password changes and sign-ins.' }
-                ].map((item) => (
-                  <div key={item.key} className="ov-toggle-row">
-                    <div>
-                      <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#FFFFFF' }}>{item.title}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#8E8E98', marginTop: '2px' }}>{item.desc}</div>
-                    </div>
-                    <button
-                      type="button"
-                      className={`ov-switch ${notifications[item.key] ? 'on' : 'off'}`}
-                      onClick={() => handleToggleNotification(item.key)}
-                      aria-label={item.title}
-                    >
-                      <span className="ov-switch-knob" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              {/* Change Password */}
+              {/* Password & Devices */}
               <form onSubmit={handleChangePassword} className="ov-card">
                 <div className="ov-card-header">
                   <div>
                     <h4 className="ov-card-title">Change Password</h4>
-                    <p className="ov-card-desc">Update your account password. Use at least 8 characters with uppercase, lowercase, number, and symbol.</p>
+                    <p className="ov-card-desc">Update your account password anytime.</p>
                   </div>
+                  <button
+                    type="button"
+                    className="ov-btn-secondary"
+                    style={{ padding: '6px 12px', fontSize: '0.76rem' }}
+                    onClick={() => setShowPasswords((v) => !v)}
+                  >
+                    {showPasswords ? 'Hide' : 'Show'}
+                  </button>
                 </div>
 
                 <div className="ov-form-grid">
                   <div className="ov-field full">
-                    <label className="ov-label" htmlFor="ov-cur-pwd">Current Password</label>
-                    <div style={{ position: 'relative' }}>
-                      <input
-                        id="ov-cur-pwd"
-                        type={showCurrentPwd ? 'text' : 'password'}
-                        className="ov-input"
-                        style={{ paddingRight: '64px' }}
-                        value={currentPassword}
-                        onChange={(e) => setCurrentPassword(e.target.value)}
-                        required
-                        placeholder="Enter current password"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCurrentPwd((v) => !v)}
-                        style={{
-                          position: 'absolute',
-                          right: '12px',
-                          top: '50%',
-                          transform: 'translateY(-50%)',
-                          background: 'none',
-                          border: 'none',
-                          color: '#A1A1AA',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {showCurrentPwd ? 'HIDE' : 'SHOW'}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="ov-field">
-                    <label className="ov-label" htmlFor="ov-new-pwd">New Password</label>
-                    <div style={{ position: 'relative' }}>
-                      <input
-                        id="ov-new-pwd"
-                        type={showNewPwd ? 'text' : 'password'}
-                        className="ov-input"
-                        style={{ paddingRight: '64px' }}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        required
-                        placeholder="Min. 8 strong chars"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewPwd((v) => !v)}
-                        style={{
-                          position: 'absolute',
-                          right: '12px',
-                          top: '50%',
-                          transform: 'translateY(-50%)',
-                          background: 'none',
-                          border: 'none',
-                          color: '#A1A1AA',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {showNewPwd ? 'HIDE' : 'SHOW'}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="ov-field">
-                    <label className="ov-label" htmlFor="ov-confirm-pwd">Confirm New Password</label>
+                    <label className="ov-label">Current Password</label>
                     <input
-                      id="ov-confirm-pwd"
-                      type={showNewPwd ? 'text' : 'password'}
+                      type={showPasswords ? 'text' : 'password'}
+                      className="ov-input"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      required
+                      placeholder="Enter current password"
+                    />
+                  </div>
+                  <div className="ov-field">
+                    <label className="ov-label">New Password</label>
+                    <input
+                      type={showPasswords ? 'text' : 'password'}
+                      className="ov-input"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                      placeholder="At least 8 characters"
+                    />
+                  </div>
+                  <div className="ov-field">
+                    <label className="ov-label">Confirm New Password</label>
+                    <input
+                      type={showPasswords ? 'text' : 'password'}
                       className="ov-input"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
-                      placeholder="Repeat new password"
+                      placeholder="Re-enter new password"
                     />
                   </div>
                 </div>
 
-                {newPassword.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>
-                      <span style={{ color: '#A1A1AA' }}>Password Strength</span>
-                      <span style={{ color: passwordEval.color, fontWeight: 700 }}>{passwordEval.label}</span>
-                    </div>
-                    <div style={{ height: '5px', borderRadius: '999px', background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-                      <div
-                        style={{
-                          width: `${(passwordEval.score / 4) * 100}%`,
-                          height: '100%',
-                          background: passwordEval.color,
-                          transition: 'width 0.2s ease'
-                        }}
-                      />
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '0.73rem', color: '#A1A1AA' }}>
-                      <span style={{ color: passwordEval.checks.length ? '#34D399' : '#71717A' }}>
-                        {passwordEval.checks.length ? '✓' : '○'} 8+ chars
-                      </span>
-                      <span style={{ color: passwordEval.checks.mixedCase ? '#34D399' : '#71717A' }}>
-                        {passwordEval.checks.mixedCase ? '✓' : '○'} Upper &amp; lower
-                      </span>
-                      <span style={{ color: passwordEval.checks.number ? '#34D399' : '#71717A' }}>
-                        {passwordEval.checks.number ? '✓' : '○'} Number
-                      </span>
-                      <span style={{ color: passwordEval.checks.special ? '#34D399' : '#71717A' }}>
-                        {passwordEval.checks.special ? '✓' : '○'} Symbol
-                      </span>
-                    </div>
+                {passwordMsg && (
+                  <div className={`ov-banner ${passwordMsg.type}`}>
+                    {passwordMsg.type === 'success' ? '✓ ' : '! '}
+                    {passwordMsg.text}
                   </div>
                 )}
 
-                {passwordSuccessMsg && <div className="ov-banner success">✓ {passwordSuccessMsg}</div>}
-                {passwordErrorMsg && <div className="ov-banner error">! {passwordErrorMsg}</div>}
-
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button type="submit" className="ov-btn-primary" disabled={isUpdatingPassword}>
-                    {isUpdatingPassword ? 'Updating Password...' : 'Update Password'}
+                    {isUpdatingPassword ? 'Updating...' : 'Update Password'}
                   </button>
                 </div>
               </form>
 
-              {/* Active Devices, Sessions & Data Privacy */}
               <div className="ov-card">
                 <div className="ov-card-header">
                   <div>
-                    <h4 className="ov-card-title">Active Session &amp; Privacy Tools</h4>
-                    <p className="ov-card-desc">Manage signed-in devices, cookie controls, and download a copy of your account data.</p>
+                    <h4 className="ov-card-title">Signed-In Device &amp; Privacy</h4>
+                    <p className="ov-card-desc">Currently signed in on {deviceLabel}.</p>
                   </div>
-                </div>
-
-                <div className="ov-toggle-row">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div
-                      style={{
-                        width: '40px',
-                        height: '40px',
-                        borderRadius: '10px',
-                        background: 'rgba(16, 185, 129, 0.12)',
-                        border: '1px solid rgba(16, 185, 129, 0.3)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '18px'
-                      }}
-                    >
-                      💻
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#FFFFFF' }}>
-                        {clientEnv.browser} on {clientEnv.os}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: '#34D399', marginTop: '2px' }}>
-                        Active Now &bull; Secure HttpOnly Session &bull; Display {clientEnv.viewport}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="ov-pill ov-pill-verified">THIS DEVICE</span>
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                    <button type="button" className="ov-btn-secondary" onClick={handleExportAccountData}>
-                      ↓ Download My Data (JSON)
+                  {onOpenCookiePreferences && (
+                    <button
+                      type="button"
+                      className="ov-btn-secondary"
+                      onClick={() => {
+                        if (mode === 'modal') onClose();
+                        onOpenCookiePreferences();
+                      }}
+                    >
+                      Cookie Preferences
                     </button>
-                    {onOpenCookiePreferences && (
-                      <button
-                        type="button"
-                        className="ov-btn-secondary"
-                        onClick={() => {
-                          if (mode === 'modal') onClose();
-                          onOpenCookiePreferences();
-                        }}
-                      >
-                        Manage Cookie Privacy
-                      </button>
-                    )}
-                  </div>
+                  )}
 
-                  <button
-                    type="button"
-                    className="ov-btn-danger"
-                    disabled={isSigningOutAll}
-                    onClick={handleLogoutAllDevices}
-                  >
-                    {isSigningOutAll ? 'Signing Out...' : 'Sign Out of All Devices'}
+                  <button type="button" className="ov-btn-danger" onClick={handleLogoutAllDevices}>
+                    Sign Out of All Devices
                   </button>
                 </div>
               </div>
@@ -1774,10 +1453,9 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       {/* Footer */}
       <div className="ov-account-footer">
         <div className="ov-footer-links">
-          <Link href="/legal/privacy" onClick={mode === 'modal' ? onClose : undefined}>Privacy Policy</Link>
-          <Link href="/legal/terms" onClick={mode === 'modal' ? onClose : undefined}>Terms of Use</Link>
-          <Link href="/legal/help" onClick={mode === 'modal' ? onClose : undefined}>Help Centre</Link>
-          <Link href="/legal/accessibility" onClick={mode === 'modal' ? onClose : undefined}>Accessibility</Link>
+          <Link href="/legal/privacy" onClick={mode === 'modal' ? onClose : undefined}>Privacy</Link>
+          <Link href="/legal/terms" onClick={mode === 'modal' ? onClose : undefined}>Terms</Link>
+          <Link href="/legal/help" onClick={mode === 'modal' ? onClose : undefined}>Help</Link>
         </div>
 
         <button
@@ -1788,12 +1466,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             logout();
           }}
         >
-          <span>Sign Out of TheOldverse</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
-          </svg>
+          Sign Out
         </button>
       </div>
     </div>

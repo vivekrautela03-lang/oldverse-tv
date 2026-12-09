@@ -11,7 +11,7 @@ import { SeriesDetailView } from '../../components/SeriesDetailView';
 import { RowSlider } from '../../components/RowSlider';
 import { AllSeriesExplorer } from '../../components/AllSeriesExplorer';
 import { CookiePreferencesModal } from '../../components/CookiePreferencesModal';
-import { AccountModal, AVATAR_PRESETS } from '../../components/AccountModal';
+import { AccountModal, AvatarFigure, resolveAvatarPreset } from '../../components/AccountModal';
 import { SpotifyMusicView } from '../../components/SpotifyMusicView';
 import dynamic from 'next/dynamic';
 import { contentApi, playbackApi } from '../../lib/api';
@@ -474,24 +474,23 @@ export default function HomePage() {
   const [cinemaInitialTime, setCinemaInitialTime] = useState<number>(0);
   const [isCookieModalOpen, setIsCookieModalOpen] = useState(false);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
-  const [currentAvatarId, setCurrentAvatarId] = useState('crimson');
+  const [currentAvatarId, setCurrentAvatarId] = useState('classic-blue');
 
   useEffect(() => {
     const backendAvatar = user?.preferences?.avatarId;
     if (backendAvatar) {
-      setCurrentAvatarId(backendAvatar);
+      const normalized = resolveAvatarPreset(backendAvatar).id;
+      setCurrentAvatarId(normalized);
       if (typeof window !== 'undefined') {
-        localStorage.setItem('oldverse_user_avatar', backendAvatar);
+        localStorage.setItem('oldverse_user_avatar', normalized);
       }
       return;
     }
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('oldverse_user_avatar');
-      if (saved) setCurrentAvatarId(saved);
+      if (saved) setCurrentAvatarId(resolveAvatarPreset(saved).id);
     }
   }, [user?.preferences?.avatarId, isAccountModalOpen]);
-
-  const activeAvatarConfig = AVATAR_PRESETS.find((a) => a.id === currentAvatarId) || AVATAR_PRESETS[0];
 
   // Synchronize with backend content catalog and continue watching endpoints
   useEffect(() => {
@@ -1194,19 +1193,12 @@ export default function HomePage() {
               setIsProfileOpen(!isProfileOpen);
             }}
           >
-            <div
+            <AvatarFigure
+              avatarId={currentAvatarId}
+              size={32}
+              rounded="circle"
               className="nav-avatar-img"
-              style={{
-                background: activeAvatarConfig.bg,
-                color: activeAvatarConfig.text,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '15px'
-              }}
-            >
-              {activeAvatarConfig.icon || (user.fullName ? user.fullName.charAt(0).toUpperCase() : 'O')}
-            </div>
+            />
             <svg
               width="10"
               height="6"
