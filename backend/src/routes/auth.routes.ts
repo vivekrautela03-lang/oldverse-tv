@@ -230,12 +230,12 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   });
 
   /**
-   * Update Authenticated User Profile
+   * Update Authenticated User Profile & OTT Preferences
    * PATCH /api/v1/auth/profile
    */
   app.patch('/profile', { preHandler: [requireAuth] }, async (req, reply) => {
     const input = UpdateProfileSchema.parse(req.body);
-    const user = await AuthService.updateProfile(req.authUser!.id, { fullName: input.fullName });
+    const user = await AuthService.updateProfile(req.authUser!.id, input);
 
     return reply.status(200).send({
       message: 'Profile updated successfully.',

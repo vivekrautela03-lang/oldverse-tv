@@ -1,7 +1,98 @@
 import { createClient, SupabaseClient, User as SupabaseAuthUser } from '@supabase/supabase-js';
 import { UserRole, UserStatus } from '@prisma/client';
 import { env } from '../config/env.js';
-import { SafeUser } from '../db/repository.js';
+import { SafeUser, UserPreferences } from '../db/repository.js';
+
+export function buildUserPreferences(raw: unknown, fallbackName: string, email: string): UserPreferences {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
+  const defaultHandle = (email ? email.split('@')[0] : fallbackName)
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '')
+    .slice(0, 24) || 'member';
+
+  const avatarId = typeof src.avatarId === 'string' && src.avatarId.trim() ? src.avatarId.trim() : 'crimson';
+  const bio = typeof src.bio === 'string' ? src.bio.slice(0, 180) : '';
+  const handle = typeof src.handle === 'string' && src.handle.trim() ? src.handle.trim() : defaultHandle;
+  const displayLanguage: 'en' | 'hi' = src.displayLanguage === 'hi' ? 'hi' : 'en';
+  const validMaturity = new Set(['ALL', 'U/A 7+', 'U/A 13+', 'U/A 16+', 'A 18+']);
+  const maturityRating = (validMaturity.has(src.maturityRating) ? src.maturityRating : 'A 18+') as UserPreferences['maturityRating'];
+  const kidsMode = Boolean(src.kidsMode);
+  const favoriteGenres = Array.isArray(src.favoriteGenres)
+    ? src.favoriteGenres.filter((g: unknown): g is string => typeof g === 'string' && g.trim().length > 0).slice(0, 10)
+    : ['Drama', 'Crime Thriller', 'Romance'];
+
+  const rawProfiles = Array.isArray(src.profiles) ? src.profiles : [];
+  const profiles = rawProfiles.length > 0
+    ? rawProfiles
+        .filter((p: any) => p && typeof p.id === 'string' && typeof p.name === 'string')
+        .slice(0, 5)
+        .map((p: any) => ({
+          id: String(p.id).slice(0, 64),
+          name: String(p.name).trim().slice(0, 32) || fallbackName,
+          avatarId: typeof p.avatarId === 'string' && p.avatarId ? p.avatarId : avatarId,
+          isKids: Boolean(p.isKids),
+          maturityRating: (validMaturity.has(p.maturityRating) ? p.maturityRating : p.isKids ? 'U/A 7+' : 'A 18+') as UserPreferences['maturityRating'],
+          language: (p.language === 'hi' ? 'hi' : 'en') as 'en' | 'hi'
+        }))
+    : [
+        {
+          id: 'primary',
+          name: fallbackName.split(' ')[0] || 'Main Profile',
+          avatarId,
+          isKids: false,
+          maturityRating,
+          language: displayLanguage
+        }
+      ];
+
+  const activeProfileId =
+    typeof src.activeProfileId === 'string' && profiles.some((p: any) => p.id === src.activeProfileId)
+      ? src.activeProfileId
+      : profiles[0].id;
+
+  const myListIds = Array.isArray(src.myListIds)
+    ? src.myListIds.filter((id: unknown): id is string => typeof id === 'string' && id.trim().length > 0).slice(0, 100)
+    : ['ajnabee-series', 'kirdar-aur-khat'];
+
+  const rawPlayback = (src.playback && typeof src.playback === 'object' ? src.playback : {}) as Record<string, any>;
+  const validQuality = new Set(['auto', '4k', '1080p', '720p', 'data-saver']);
+  const validAudio = new Set(['original', 'hi', 'en']);
+  const validSubs = new Set(['off', 'en', 'hi']);
+  const validSubSize = new Set(['small', 'medium', 'large']);
+
+  const playback: UserPreferences['playback'] = {
+    quality: (validQuality.has(rawPlayback.quality) ? rawPlayback.quality : 'auto') as UserPreferences['playback']['quality'],
+    audio: (validAudio.has(rawPlayback.audio) ? rawPlayback.audio : 'original') as UserPreferences['playback']['audio'],
+    subtitles: (validSubs.has(rawPlayback.subtitles) ? rawPlayback.subtitles : 'off') as UserPreferences['playback']['subtitles'],
+    subtitleSize: (validSubSize.has(rawPlayback.subtitleSize) ? rawPlayback.subtitleSize : 'medium') as UserPreferences['playback']['subtitleSize'],
+    autoplayNext: typeof rawPlayback.autoplayNext === 'boolean' ? rawPlayback.autoplayNext : true,
+    autoplayPreviews: typeof rawPlayback.autoplayPreviews === 'boolean' ? rawPlayback.autoplayPreviews : true,
+    skipIntro: typeof rawPlayback.skipIntro === 'boolean' ? rawPlayback.skipIntro : true
+  };
+
+  const rawNotif = (src.notifications && typeof src.notifications === 'object' ? src.notifications : {}) as Record<string, any>;
+  const notifications: UserPreferences['notifications'] = {
+    newReleases: typeof rawNotif.newReleases === 'boolean' ? rawNotif.newReleases : true,
+    recommendations: typeof rawNotif.recommendations === 'boolean' ? rawNotif.recommendations : true,
+    watchlistUpdates: typeof rawNotif.watchlistUpdates === 'boolean' ? rawNotif.watchlistUpdates : true,
+    securityAlerts: typeof rawNotif.securityAlerts === 'boolean' ? rawNotif.securityAlerts : true
+  };
+
+  return {
+    avatarId,
+    bio,
+    handle,
+    displayLanguage,
+    maturityRating,
+    kidsMode,
+    favoriteGenres,
+    profiles,
+    activeProfileId,
+    myListIds,
+    playback,
+    notifications
+  };
+}
 
 export interface SupabaseHealthStatus {
   connected: boolean;
@@ -178,6 +269,8 @@ export class SupabaseService {
       status = UserStatus.ACTIVE;
     }
 
+    const preferences = buildUserPreferences(userMeta.oldverse_prefs, fullName, email);
+
     return {
       id: supabaseUser.id,
       fullName,
@@ -185,7 +278,8 @@ export class SupabaseService {
       emailVerified,
       status,
       role,
-      createdAt: new Date(supabaseUser.created_at || publicRow?.createdAt || Date.now())
+      createdAt: new Date(supabaseUser.created_at || publicRow?.createdAt || Date.now()),
+      preferences
     };
   }
 

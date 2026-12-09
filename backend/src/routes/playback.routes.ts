@@ -22,7 +22,21 @@ export const playbackRoutes: FastifyPluginAsync = async (app: FastifyInstance) =
    */
   app.get('/continue-watching', async (req, reply) => {
     const userId = req.authUser!.id;
-    const items = PlaybackService.getContinueWatching(userId);
+    const items = await PlaybackService.getContinueWatching(userId);
+
+    return reply.status(200).send({
+      success: true,
+      items
+    });
+  });
+
+  /**
+   * GET /api/v1/playback/history
+   * Returns complete viewing activity history for the authenticated viewer.
+   */
+  app.get('/history', async (req, reply) => {
+    const userId = req.authUser!.id;
+    const items = await PlaybackService.getWatchHistory(userId);
 
     return reply.status(200).send({
       success: true,
@@ -37,7 +51,7 @@ export const playbackRoutes: FastifyPluginAsync = async (app: FastifyInstance) =
   app.get('/progress/:titleId', async (req, reply) => {
     const { titleId } = req.params as { titleId: string };
     const userId = req.authUser!.id;
-    const record = PlaybackService.getProgress(userId, titleId);
+    const record = await PlaybackService.getProgress(userId, titleId);
 
     return reply.status(200).send({
       success: true,
@@ -53,11 +67,42 @@ export const playbackRoutes: FastifyPluginAsync = async (app: FastifyInstance) =
     const input = SaveProgressSchema.parse(req.body);
     const userId = req.authUser!.id;
 
-    const savedRecord = PlaybackService.saveProgress(userId, input);
+    const savedRecord = await PlaybackService.saveProgress(userId, input);
 
     return reply.status(200).send({
       success: true,
       data: savedRecord
+    });
+  });
+
+  /**
+   * DELETE /api/v1/playback/progress/:titleId
+   * Removes a single item from the viewer's watch history / continue watching.
+   */
+  app.delete('/progress/:titleId', async (req, reply) => {
+    const { titleId } = req.params as { titleId: string };
+    const userId = req.authUser!.id;
+
+    await PlaybackService.removeProgress(userId, titleId);
+
+    return reply.status(200).send({
+      success: true,
+      message: 'Title removed from viewing history.'
+    });
+  });
+
+  /**
+   * DELETE /api/v1/playback/progress
+   * Clears the viewer's entire viewing activity history.
+   */
+  app.delete('/progress', async (req, reply) => {
+    const userId = req.authUser!.id;
+
+    await PlaybackService.clearHistory(userId);
+
+    return reply.status(200).send({
+      success: true,
+      message: 'Viewing history cleared.'
     });
   });
 };

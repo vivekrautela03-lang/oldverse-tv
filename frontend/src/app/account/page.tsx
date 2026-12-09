@@ -20,9 +20,28 @@ export default function AccountPage() {
 
   if (isLoading) {
     return (
-      <div style={{ minHeight: '100vh', backgroundColor: '#09090C', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF' }}>
+      <div
+        style={{
+          minHeight: '100vh',
+          backgroundColor: '#09090C',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: '#FFFFFF'
+        }}
+      >
         <div style={{ textAlign: 'center' }}>
-          <div style={{ width: '40px', height: '40px', border: '3px solid rgba(229, 9, 20, 0.2)', borderTopColor: '#E50914', borderRadius: '50%', animation: 'spin 0.8s linear infinite', margin: '0 auto 16px' }} />
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              border: '3px solid rgba(229, 9, 20, 0.2)',
+              borderTopColor: '#E50914',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+              margin: '0 auto 16px'
+            }}
+          />
           <p style={{ color: '#A1A1AA', fontSize: '0.9rem' }}>Loading your Oldverse account...</p>
         </div>
       </div>
@@ -34,13 +53,22 @@ export default function AccountPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#09090C', color: '#ECECEF', fontFamily: 'Inter, sans-serif' }}>
+    <div
+      style={{
+        minHeight: '100vh',
+        background: 'radial-gradient(circle at top center, rgba(229, 9, 20, 0.08) 0%, #09090C 42%)',
+        color: '#ECECEF',
+        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+      }}
+    >
       {/* Top Header */}
       <header
         style={{
           borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-          backgroundColor: '#0E0E12',
-          padding: '16px 24px',
+          backgroundColor: 'rgba(11, 11, 15, 0.9)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+          padding: '14px 28px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -50,20 +78,26 @@ export default function AccountPage() {
         }}
       >
         <Link href="/home" style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
-          <img src="/assets/theoldverse-brand-logo-white-hd.png" alt="TheOldverse" style={{ height: '36px', width: 'auto' }} />
+          <img
+            src="/assets/theoldverse-brand-logo-white-hd.png"
+            alt="TheOldverse"
+            style={{ height: '34px', width: 'auto' }}
+          />
         </Link>
 
         <Link
           href="/home"
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
             gap: '8px',
-            color: '#D4D4D8',
-            fontSize: '0.85rem',
+            color: '#F4F4F5',
+            fontSize: '0.84rem',
+            fontWeight: 600,
             textDecoration: 'none',
             padding: '8px 16px',
-            borderRadius: '6px',
+            borderRadius: '9px',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
             backgroundColor: 'rgba(255, 255, 255, 0.06)'
           }}
         >
@@ -71,14 +105,15 @@ export default function AccountPage() {
         </Link>
       </header>
 
-      {/* Render Account View */}
-      <div style={{ maxWidth: '900px', margin: '30px auto', padding: '0 20px' }}>
+      {/* Full-Page Account & Profile Center */}
+      <main style={{ maxWidth: '1180px', margin: '26px auto 44px', padding: '0 20px' }}>
         <AccountModal
+          mode="page"
           isOpen={true}
           onClose={() => router.push('/home')}
           onOpenCookiePreferences={() => setIsCookieModalOpen(true)}
         />
-      </div>
+      </main>
 
       <CookiePreferencesModal
         isOpen={isCookieModalOpen}

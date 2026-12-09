@@ -2,6 +2,47 @@ import { User, Session, EmailVerificationToken, PasswordResetToken, UserStatus, 
 import { prisma } from './prisma.js';
 import { env } from '../config/env.js';
 
+export interface ViewerProfile {
+  id: string;
+  name: string;
+  avatarId: string;
+  isKids: boolean;
+  maturityRating: 'ALL' | 'U/A 7+' | 'U/A 13+' | 'U/A 16+' | 'A 18+';
+  language: 'en' | 'hi';
+}
+
+export interface PlaybackPreferences {
+  quality: 'auto' | '4k' | '1080p' | '720p' | 'data-saver';
+  audio: 'original' | 'hi' | 'en';
+  subtitles: 'off' | 'en' | 'hi';
+  subtitleSize: 'small' | 'medium' | 'large';
+  autoplayNext: boolean;
+  autoplayPreviews: boolean;
+  skipIntro: boolean;
+}
+
+export interface NotificationPreferences {
+  newReleases: boolean;
+  recommendations: boolean;
+  watchlistUpdates: boolean;
+  securityAlerts: boolean;
+}
+
+export interface UserPreferences {
+  avatarId: string;
+  bio: string;
+  handle: string;
+  displayLanguage: 'en' | 'hi';
+  maturityRating: 'ALL' | 'U/A 7+' | 'U/A 13+' | 'U/A 16+' | 'A 18+';
+  kidsMode: boolean;
+  favoriteGenres: string[];
+  profiles: ViewerProfile[];
+  activeProfileId: string;
+  myListIds: string[];
+  playback: PlaybackPreferences;
+  notifications: NotificationPreferences;
+}
+
 export interface SafeUser {
   id: string;
   fullName: string;
@@ -10,6 +51,7 @@ export interface SafeUser {
   status: UserStatus;
   role: UserRole;
   createdAt: Date;
+  preferences?: UserPreferences;
 }
 
 export function toSafeUser(user: User): SafeUser {

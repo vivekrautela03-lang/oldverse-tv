@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { authApi, SafeUser, ApiError } from '../lib/api';
+import { authApi, SafeUser, ApiError, UpdateProfilePayload } from '../lib/api';
 
 interface AuthContextType {
   user: SafeUser | null;
@@ -11,7 +11,7 @@ interface AuthContextType {
   refreshUser: () => Promise<SafeUser | null>;
   login: (credentials: { email: string; password: string }) => Promise<SafeUser>;
   logout: () => Promise<void>;
-  updateProfile: (fullName: string) => Promise<SafeUser>;
+  updateProfile: (payload: string | UpdateProfilePayload) => Promise<SafeUser>;
   setUser: (user: SafeUser | null) => void;
 }
 
@@ -92,19 +92,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
-  const updateProfile = useCallback(async (fullName: string): Promise<SafeUser> => {
-    setIsLoading(true);
+  const updateProfile = useCallback(async (payload: string | UpdateProfilePayload): Promise<SafeUser> => {
     setError(null);
     try {
-      const res = await authApi.updateProfile({ fullName });
+      const normalizedPayload: UpdateProfilePayload =
+        typeof payload === 'string' ? { fullName: payload } : payload;
+      const res = await authApi.updateProfile(normalizedPayload);
       setUser(res.user);
       return res.user;
     } catch (err: unknown) {
       const apiErr = err as ApiError;
       setError(apiErr.message || 'Failed to update profile.');
       throw err;
-    } finally {
-      setIsLoading(false);
     }
   }, []);
 

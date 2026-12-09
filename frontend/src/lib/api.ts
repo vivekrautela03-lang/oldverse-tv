@@ -3,6 +3,63 @@
  * Strictly uses credentials: 'include' for secure HttpOnly cookie session handling.
  */
 
+export interface ViewerProfile {
+  id: string;
+  name: string;
+  avatarId: string;
+  isKids: boolean;
+  maturityRating: 'ALL' | 'U/A 7+' | 'U/A 13+' | 'U/A 16+' | 'A 18+';
+  language: 'en' | 'hi';
+}
+
+export interface PlaybackPreferences {
+  quality: 'auto' | '4k' | '1080p' | '720p' | 'data-saver';
+  audio: 'original' | 'hi' | 'en';
+  subtitles: 'off' | 'en' | 'hi';
+  subtitleSize: 'small' | 'medium' | 'large';
+  autoplayNext: boolean;
+  autoplayPreviews: boolean;
+  skipIntro: boolean;
+}
+
+export interface NotificationPreferences {
+  newReleases: boolean;
+  recommendations: boolean;
+  watchlistUpdates: boolean;
+  securityAlerts: boolean;
+}
+
+export interface UserPreferences {
+  avatarId: string;
+  bio: string;
+  handle: string;
+  displayLanguage: 'en' | 'hi';
+  maturityRating: 'ALL' | 'U/A 7+' | 'U/A 13+' | 'U/A 16+' | 'A 18+';
+  kidsMode: boolean;
+  favoriteGenres: string[];
+  profiles: ViewerProfile[];
+  activeProfileId: string;
+  myListIds: string[];
+  playback: PlaybackPreferences;
+  notifications: NotificationPreferences;
+}
+
+export interface UpdateProfilePayload {
+  fullName?: string;
+  avatarId?: string;
+  bio?: string;
+  handle?: string;
+  displayLanguage?: 'en' | 'hi';
+  maturityRating?: 'ALL' | 'U/A 7+' | 'U/A 13+' | 'U/A 16+' | 'A 18+';
+  kidsMode?: boolean;
+  favoriteGenres?: string[];
+  profiles?: ViewerProfile[];
+  activeProfileId?: string;
+  myListIds?: string[];
+  playback?: Partial<PlaybackPreferences>;
+  notifications?: Partial<NotificationPreferences>;
+}
+
 export interface SafeUser {
   id: string;
   fullName: string;
@@ -11,6 +68,7 @@ export interface SafeUser {
   status: 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
   role: 'USER' | 'ADMIN' | 'OWNER' | 'EDITOR' | 'MODERATOR';
   createdAt: string;
+  preferences?: UserPreferences;
 }
 
 export interface ApiError {
@@ -178,7 +236,7 @@ export const authApi = {
     });
   },
 
-  async updateProfile(payload: { fullName: string }) {
+  async updateProfile(payload: UpdateProfilePayload) {
     return fetchApi<{
       message: string;
       user: SafeUser;
@@ -406,6 +464,11 @@ export const playbackApi = {
     return res.items || [];
   },
 
+  async getHistory(): Promise<PlaybackProgressRecord[]> {
+    const res = await fetchApi<{ success: boolean; items: PlaybackProgressRecord[] }>('/api/v1/playback/history');
+    return res.items || [];
+  },
+
   async getProgress(titleId: string): Promise<PlaybackProgressRecord | null> {
     const res = await fetchApi<{ success: boolean; data: PlaybackProgressRecord | null }>(`/api/v1/playback/progress/${titleId}`);
     return res.data;
@@ -424,6 +487,18 @@ export const playbackApi = {
       body: JSON.stringify(payload)
     });
     return res.data;
+  },
+
+  async removeProgress(titleId: string): Promise<{ success: boolean; message: string }> {
+    return fetchApi<{ success: boolean; message: string }>(`/api/v1/playback/progress/${encodeURIComponent(titleId)}`, {
+      method: 'DELETE'
+    });
+  },
+
+  async clearHistory(): Promise<{ success: boolean; message: string }> {
+    return fetchApi<{ success: boolean; message: string }>('/api/v1/playback/progress', {
+      method: 'DELETE'
+    });
   }
 };
 

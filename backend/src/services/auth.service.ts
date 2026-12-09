@@ -14,7 +14,8 @@ import {
   VerifyEmailInput,
   ResendVerificationInput,
   ForgotPasswordInput,
-  ResetPasswordInput
+  ResetPasswordInput,
+  UpdateProfileInput
 } from '../schemas/auth.schemas.js';
 
 export class AuthError extends Error {
@@ -988,33 +989,73 @@ export class AuthService {
   }
 
   /**
-   * Update authenticated user profile (fullName) in Supabase Auth & public.users.
+   * Update authenticated user profile & OTT preferences in Supabase Auth user_metadata & public.users.
    */
-  static async updateProfile(userId: string, data: { fullName: string }): Promise<SafeUser> {
+  static async updateProfile(userId: string, data: UpdateProfileInput): Promise<SafeUser> {
     const { adminClient } = assertSupabaseReady();
-    const trimmed = (data.fullName || '').trim();
-    if (!trimmed || trimmed.length < 2) {
-      throw new AuthError('Full name must be at least 2 characters long.', 400, 'INVALID_NAME');
-    }
 
     const { data: existing, error: getErr } = await adminClient.auth.admin.getUserById(userId);
     if (getErr || !existing?.user) {
       throw new AuthError('User not found.', 404, 'USER_NOT_FOUND');
     }
 
-    const { data: updated, error: updateErr } = await adminClient.auth.admin.updateUserById(userId, {
-      user_metadata: {
-        ...(existing.user.user_metadata || {}),
-        full_name: trimmed,
-        fullName: trimmed
+    const existingUser = existing.user;
+    const existingMeta = (existingUser.user_metadata || {}) as Record<string, any>;
+    const existingPrefs = (existingMeta.oldverse_prefs && typeof existingMeta.oldverse_prefs === 'object'
+      ? existingMeta.oldverse_prefs
+      : {}) as Record<string, any>;
+
+    let nextFullName: string | undefined;
+    if (typeof data.fullName === 'string') {
+      const trimmed = data.fullName.trim();
+      if (trimmed.length < 2) {
+        throw new AuthError('Full name must be at least 2 characters long.', 400, 'INVALID_NAME');
       }
+      nextFullName = trimmed;
+    }
+
+    const nextPrefs: Record<string, any> = {
+      ...existingPrefs,
+      ...(data.avatarId !== undefined ? { avatarId: data.avatarId } : {}),
+      ...(data.bio !== undefined ? { bio: data.bio } : {}),
+      ...(data.handle !== undefined ? { handle: data.handle } : {}),
+      ...(data.displayLanguage !== undefined ? { displayLanguage: data.displayLanguage } : {}),
+      ...(data.maturityRating !== undefined ? { maturityRating: data.maturityRating } : {}),
+      ...(data.kidsMode !== undefined ? { kidsMode: data.kidsMode } : {}),
+      ...(data.favoriteGenres !== undefined ? { favoriteGenres: data.favoriteGenres } : {}),
+      ...(data.profiles !== undefined ? { profiles: data.profiles } : {}),
+      ...(data.activeProfileId !== undefined ? { activeProfileId: data.activeProfileId } : {}),
+      ...(data.myListIds !== undefined ? { myListIds: data.myListIds } : {}),
+      ...(data.playback !== undefined
+        ? { playback: { ...(existingPrefs.playback || {}), ...data.playback } }
+        : {}),
+      ...(data.notifications !== undefined
+        ? { notifications: { ...(existingPrefs.notifications || {}), ...data.notifications } }
+        : {})
+    };
+
+    const nextUserMeta: Record<string, any> = {
+      ...existingMeta,
+      oldverse_prefs: nextPrefs
+    };
+
+    if (nextFullName) {
+      nextUserMeta.full_name = nextFullName;
+      nextUserMeta.fullName = nextFullName;
+    }
+
+    const { data: updated, error: updateErr } = await adminClient.auth.admin.updateUserById(userId, {
+      user_metadata: nextUserMeta
     });
 
     if (updateErr || !updated?.user) {
       throw mapSupabaseAuthError(updateErr, 'Failed to update profile.');
     }
 
-    return SupabaseService.syncProfileToPublicUsers(updated.user, { fullName: trimmed });
+    return SupabaseService.syncProfileToPublicUsers(
+      updated.user,
+      nextFullName ? { fullName: nextFullName } : undefined
+    );
   }
 
   /**

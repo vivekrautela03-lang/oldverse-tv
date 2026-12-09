@@ -118,13 +118,67 @@ export const ResetPasswordSchema = z
 
 export type ResetPasswordInput = z.infer<typeof ResetPasswordSchema>;
 
-export const UpdateProfileSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .min(2, 'Full name must contain at least 2 characters')
-    .max(100, 'Full name cannot exceed 100 characters')
+const MaturityRatingEnum = z.enum(['ALL', 'U/A 7+', 'U/A 13+', 'U/A 16+', 'A 18+']);
+
+const ViewerProfileSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  name: z.string().trim().min(1, 'Profile name is required').max(32, 'Profile name max 32 chars'),
+  avatarId: z.string().trim().min(1).max(40),
+  isKids: z.boolean(),
+  maturityRating: MaturityRatingEnum,
+  language: z.enum(['en', 'hi'])
 });
+
+const PlaybackPreferencesSchema = z
+  .object({
+    quality: z.enum(['auto', '4k', '1080p', '720p', 'data-saver']).optional(),
+    audio: z.enum(['original', 'hi', 'en']).optional(),
+    subtitles: z.enum(['off', 'en', 'hi']).optional(),
+    subtitleSize: z.enum(['small', 'medium', 'large']).optional(),
+    autoplayNext: z.boolean().optional(),
+    autoplayPreviews: z.boolean().optional(),
+    skipIntro: z.boolean().optional()
+  })
+  .optional();
+
+const NotificationPreferencesSchema = z
+  .object({
+    newReleases: z.boolean().optional(),
+    recommendations: z.boolean().optional(),
+    watchlistUpdates: z.boolean().optional(),
+    securityAlerts: z.boolean().optional()
+  })
+  .optional();
+
+export const UpdateProfileSchema = z
+  .object({
+    fullName: z
+      .string()
+      .trim()
+      .min(2, 'Full name must contain at least 2 characters')
+      .max(100, 'Full name cannot exceed 100 characters')
+      .optional(),
+    avatarId: z.string().trim().min(1).max(40).optional(),
+    bio: z.string().trim().max(180, 'Bio cannot exceed 180 characters').optional(),
+    handle: z
+      .string()
+      .trim()
+      .max(30, 'Handle cannot exceed 30 characters')
+      .regex(/^[a-zA-Z0-9._-]*$/, 'Handle can only contain letters, numbers, dots, hyphens, and underscores')
+      .optional(),
+    displayLanguage: z.enum(['en', 'hi']).optional(),
+    maturityRating: MaturityRatingEnum.optional(),
+    kidsMode: z.boolean().optional(),
+    favoriteGenres: z.array(z.string().trim().min(1).max(32)).max(10).optional(),
+    profiles: z.array(ViewerProfileSchema).min(1).max(5).optional(),
+    activeProfileId: z.string().trim().min(1).max(64).optional(),
+    myListIds: z.array(z.string().trim().min(1).max(80)).max(100).optional(),
+    playback: PlaybackPreferencesSchema,
+    notifications: NotificationPreferencesSchema
+  })
+  .refine((data) => Object.keys(data).length > 0, 'At least one profile field must be provided');
+
+export type UpdateProfileInput = z.infer<typeof UpdateProfileSchema>;
 
 export const ChangePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),

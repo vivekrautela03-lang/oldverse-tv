@@ -368,7 +368,7 @@ const ComingSoonCard: React.FC<{
 
 export default function HomePage() {
   const router = useRouter();
-  const { user, isAuthenticated, isLoading, logout } = useAuth();
+  const { user, isAuthenticated, isLoading, logout, updateProfile } = useAuth();
 
   // Navigation & UI States
   const [isNavScrolled, setIsNavScrolled] = useState(false);
@@ -474,11 +474,19 @@ export default function HomePage() {
   const [currentAvatarId, setCurrentAvatarId] = useState('crimson');
 
   useEffect(() => {
+    const backendAvatar = user?.preferences?.avatarId;
+    if (backendAvatar) {
+      setCurrentAvatarId(backendAvatar);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('oldverse_user_avatar', backendAvatar);
+      }
+      return;
+    }
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('oldverse_user_avatar');
       if (saved) setCurrentAvatarId(saved);
     }
-  }, [isAccountModalOpen]);
+  }, [user?.preferences?.avatarId, isAccountModalOpen]);
 
   const activeAvatarConfig = AVATAR_PRESETS.find((a) => a.id === currentAvatarId) || AVATAR_PRESETS[0];
 
@@ -629,8 +637,29 @@ export default function HomePage() {
   // Show Details "More Info" Modal State
   const [detailsShow, setDetailsShow] = useState<ShowItem | null>(null);
 
-  // My List state
-  const [myListIds, setMyListIds] = useState<string[]>(['cw-ajnabee', 'cw-kirdar', 'cw-1', 'tr-1', 'orig-1']);
+  // My List state (synced with backend user.preferences.myListIds + localStorage)
+  const [myListIds, setMyListIds] = useState<string[]>(['ajnabee-series', 'kirdar-aur-khat']);
+
+  useEffect(() => {
+    if (user?.preferences?.myListIds) {
+      setMyListIds(user.preferences.myListIds);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('oldverse_my_list', JSON.stringify(user.preferences.myListIds));
+      }
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem('oldverse_my_list');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) setMyListIds(parsed);
+        }
+      } catch {
+        // Ignore parse fallback
+      }
+    }
+  }, [user?.preferences?.myListIds]);
 
   // Authentication check
   useEffect(() => {
@@ -766,8 +795,33 @@ export default function HomePage() {
 
   const toggleMyList = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setMyListIds(prev => prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]);
+    setMyListIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('oldverse_my_list', JSON.stringify(next));
+      }
+      if (isAuthenticated) {
+        updateProfile({ myListIds: next }).catch(() => {});
+      }
+      return next;
+    });
   };
+
+  // Launch cinema player automatically if navigated from /account with ?watch=<titleId>
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isAuthenticated || allCatalogShows.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const watchId = params.get('watch');
+    if (watchId) {
+      const match = allCatalogShows.find((s) => s.id === watchId);
+      if (match) {
+        openCinemaModal(match);
+        params.delete('watch');
+        const nextUrl = params.toString() ? `/home?${params.toString()}` : '/home';
+        window.history.replaceState({}, '', nextUrl);
+      }
+    }
+  }, [isAuthenticated, allCatalogShows]);
 
   if (isLoading) {
     return (
@@ -1178,7 +1232,18 @@ export default function HomePage() {
                     setIsProfileOpen(false);
                   }}
                 >
-                  Account &amp; Profile Settings
+                  Account &amp; Profile Center
+                </button>
+
+                <button
+                  type="button"
+                  className="dropdown-link-item"
+                  onClick={() => {
+                    router.push('/account');
+                    setIsProfileOpen(false);
+                  }}
+                >
+                  Manage Profiles &amp; History
                 </button>
 
                 <button
@@ -2244,6 +2309,13 @@ export default function HomePage() {
         isOpen={isAccountModalOpen}
         onClose={() => setIsAccountModalOpen(false)}
         onOpenCookiePreferences={() => setIsCookieModalOpen(true)}
+        onPlayShowById={(titleId) => {
+          const target = allCatalogShows.find((s) => s.id === titleId);
+          if (target) {
+            openCinemaModal(target);
+          }
+        }}
+        onMyListChange={(nextIds) => setMyListIds(nextIds)}
       />
 
       {/* =====================================================================
