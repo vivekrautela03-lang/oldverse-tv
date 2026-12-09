@@ -3,7 +3,7 @@
 # Self-contained build context: backend/
 # ==============================================================================
 
-FROM node:20-slim AS builder
+FROM node:22-slim AS builder
 WORKDIR /app
 
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates \
@@ -19,7 +19,7 @@ RUN npm run prisma:generate && npm run build
 # ------------------------------------------------------------------------------
 # Production Runtime Image
 # ------------------------------------------------------------------------------
-FROM node:20-slim AS runner
+FROM node:22-slim AS runner
 WORKDIR /app
 
 RUN apt-get update -y && apt-get install -y --no-install-recommends openssl ca-certificates \

@@ -2,7 +2,7 @@
 # Oldverse TV — Dedicated FFmpeg Media Processing Worker (Production Dockerfile)
 # ==============================================================================
 
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
@@ -14,7 +14,7 @@ RUN npm run build
 # ------------------------------------------------------------------------------
 # Production Runtime Image with FFmpeg
 # ------------------------------------------------------------------------------
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
 RUN apk add --no-cache ffmpeg
