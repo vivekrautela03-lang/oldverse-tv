@@ -44,6 +44,16 @@ const nextConfig = {
   async headers() {
     return [
       {
+        source: '/studio',
+        basePath: false,
+        headers: studioSecurityHeaders
+      },
+      {
+        source: '/studio/:path*',
+        basePath: false,
+        headers: studioSecurityHeaders
+      },
+      {
         source: '/(.*)',
         headers: studioSecurityHeaders
       }
