@@ -21,7 +21,11 @@ const StudioAuthContext = createContext<StudioAuthContextType>({
   refreshUser: async () => {}
 });
 
-const ALLOWED_STUDIO_ROLES = new Set(['ADMIN', 'OWNER', 'EDITOR', 'MODERATOR']);
+const ALLOWED_STUDIO_ROLES = new Set(['ADMIN', 'OWNER']);
+const SOLE_ADMIN_EMAIL = 'vivekrautela03@gmail.com';
+
+const isAuthorizedStudioAdmin = (u: SafeUser | null | undefined): boolean =>
+  Boolean(u && ALLOWED_STUDIO_ROLES.has(u.role) && u.email.trim().toLowerCase() === SOLE_ADMIN_EMAIL);
 
 export const StudioAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<SafeUser | null>(null);
@@ -30,7 +34,7 @@ export const StudioAuthProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const refreshUser = async () => {
     try {
       const res = await studioApi.getMe();
-      if (res?.user && ALLOWED_STUDIO_ROLES.has(res.user.role)) {
+      if (res?.user && isAuthorizedStudioAdmin(res.user)) {
         setUser(res.user);
       } else {
         setUser(null);

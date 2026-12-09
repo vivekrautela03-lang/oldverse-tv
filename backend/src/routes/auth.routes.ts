@@ -1,7 +1,8 @@
-import { FastifyInstance, FastifyPluginAsync, FastifyRequest } from 'fastify';
+import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { ZodError } from 'zod';
-import { env } from '../config/env.js';
+import { SECURITY_CONFIG } from '../config/security.js';
 import { AuthService, AuthError } from '../services/auth.service.js';
+import { getTrustedClientIp } from '../services/rate-limiter.service.js';
 import {
   RegisterSchema,
   LoginSchema,
@@ -16,20 +17,10 @@ import {
 import {
   setAuthCookies,
   clearAuthCookies,
+  setCsrfCookie,
   extractAuthTokens,
   requireAuth
 } from '../middleware/auth.middleware.js';
-
-function getClientIp(req: FastifyRequest): string {
-  if (env.TRUST_PROXY) {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string') {
-      const clientIp = forwarded.split(',')[0].trim();
-      if (clientIp) return clientIp;
-    }
-  }
-  return req.ip || '127.0.0.1';
-}
 
 export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   app.setErrorHandler((error, req, reply) => {
@@ -45,6 +36,9 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     }
 
     if (error instanceof AuthError) {
+      if (error.statusCode === 429 && error.retryAfterSeconds) {
+        reply.header('Retry-After', String(error.retryAfterSeconds));
+      }
       return reply.status(error.statusCode).send({
         error: error.code,
         message: error.message
@@ -59,12 +53,22 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   });
 
   /**
+   * Issue or refresh double-submit CSRF cookie (SEC-02)
+   * GET /api/v1/auth/csrf
+   */
+  app.get('/csrf', async (req, reply) => {
+    const existing = req.cookies?.[SECURITY_CONFIG.CSRF_COOKIE_NAME];
+    const token = existing && existing.length >= 32 ? existing : setCsrfCookie(reply);
+    return reply.status(200).send({ csrfToken: token });
+  });
+
+  /**
    * User Registration (Real Supabase Auth + Real Confirmation Email)
    * POST /api/v1/auth/register
    */
   app.post('/register', async (req, reply) => {
     const input = RegisterSchema.parse(req.body);
-    const clientIp = getClientIp(req);
+    const clientIp = getTrustedClientIp(req);
 
     const result = await AuthService.register(input, clientIp);
 
@@ -95,7 +99,7 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
    */
   app.post('/resend-verification', async (req, reply) => {
     const input = ResendVerificationSchema.parse(req.body);
-    const clientIp = getClientIp(req);
+    const clientIp = getTrustedClientIp(req);
 
     const result = await AuthService.resendVerification(input, clientIp);
     return reply.status(200).send(result);
@@ -107,7 +111,7 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
    */
   app.post('/login', async (req, reply) => {
     const input = LoginSchema.parse(req.body);
-    const clientIp = getClientIp(req);
+    const clientIp = getTrustedClientIp(req);
 
     const result = await AuthService.login(input, clientIp);
 
@@ -120,10 +124,14 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   });
 
   /**
-   * Get Current Authenticated User Profile (with automatic Supabase JWT refresh)
+   * Get Current Authenticated User Profile (with automatic Supabase JWT refresh & CSRF cookie sync)
    * GET /api/v1/auth/me
    */
   app.get('/me', { preHandler: [requireAuth] }, async (req, reply) => {
+    const existingCsrf = req.cookies?.[SECURITY_CONFIG.CSRF_COOKIE_NAME];
+    if (!existingCsrf || existingCsrf.length < 32) {
+      setCsrfCookie(reply);
+    }
     return reply.status(200).send({
       user: req.authUser
     });
@@ -159,16 +167,20 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   });
 
   /**
-   * Real-Time Email OTP Verification (verifies 6-to-8 digit Supabase OTP & signs user in)
+   * Real-Time Email OTP Verification (rate-limited, atomic single-use)
    * POST /api/v1/auth/verify-otp
    */
   app.post('/verify-otp', async (req, reply) => {
     const input = VerifyOtpSchema.parse(req.body);
-    const result = await AuthService.verifyEmail({
-      email: input.email,
-      token: input.otp,
-      type: 'signup'
-    });
+    const clientIp = getTrustedClientIp(req);
+    const result = await AuthService.verifyEmail(
+      {
+        email: input.email,
+        token: input.otp,
+        type: 'signup'
+      },
+      clientIp
+    );
 
     if (result.accessToken) {
       setAuthCookies(reply, result.accessToken, result.refreshToken);
@@ -188,7 +200,8 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
    */
   app.post('/verify-email', async (req, reply) => {
     const input = VerifyEmailSchema.parse(req.body);
-    const result = await AuthService.verifyEmail(input);
+    const clientIp = getTrustedClientIp(req);
+    const result = await AuthService.verifyEmail(input, clientIp);
 
     if (result.accessToken) {
       setAuthCookies(reply, result.accessToken, result.refreshToken);
@@ -207,7 +220,7 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
    */
   app.post('/forgot-password', async (req, reply) => {
     const input = ForgotPasswordSchema.parse(req.body);
-    const clientIp = getClientIp(req);
+    const clientIp = getTrustedClientIp(req);
 
     const result = await AuthService.forgotPassword(input, clientIp);
 
@@ -220,7 +233,7 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
    */
   app.post('/reset-password', async (req, reply) => {
     const input = ResetPasswordSchema.parse(req.body);
-    const clientIp = getClientIp(req);
+    const clientIp = getTrustedClientIp(req);
 
     const result = await AuthService.resetPassword(input, clientIp);
 
@@ -244,16 +257,29 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   });
 
   /**
-   * Change Password for Authenticated User
+   * Change Password for Authenticated User (revokes all prior sessions & rotates active cookie)
    * POST /api/v1/auth/change-password
    */
   app.post('/change-password', { preHandler: [requireAuth] }, async (req, reply) => {
     const input = ChangePasswordSchema.parse(req.body);
-    const result = await AuthService.changePassword(req.authUser!, {
-      currentPassword: input.currentPassword,
-      newPassword: input.newPassword
-    });
+    const result = await AuthService.changePassword(
+      req.authUser!,
+      {
+        currentPassword: input.currentPassword,
+        newPassword: input.newPassword
+      },
+      req.authAccessToken
+    );
 
-    return reply.status(200).send(result);
+    if (result.accessToken) {
+      setAuthCookies(reply, result.accessToken, result.refreshToken);
+    } else {
+      clearAuthCookies(reply);
+    }
+
+    return reply.status(200).send({
+      success: result.success,
+      message: result.message
+    });
   });
 };

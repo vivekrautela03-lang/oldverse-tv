@@ -3,8 +3,9 @@ import '../styles/globals.css';
 import { StudioAuthProvider } from '../context/StudioAuthContext';
 
 export const metadata: Metadata = {
-  title: 'Oldverse Studio — OTT Platform Administration',
-  description: 'Enterprise Administrative and Content Management System for TheOldverse Productions'
+  title: 'TheOldverse OTT',
+  description: 'TheOldverse OTT Streaming Platform',
+  robots: { index: false, follow: false }
 };
 
 export default function RootLayout({

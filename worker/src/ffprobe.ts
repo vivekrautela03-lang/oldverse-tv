@@ -34,25 +34,67 @@ export async function probeVideo(filePath: string): Promise<VideoMetadata> {
       fps: 0,
       hasAudio: false,
       isValid: false,
-      error: `File not found on disk: ${filePath}`
+      error: 'Input media file not found on disk.'
     };
   }
 
   const stats = fs.statSync(filePath);
   const fileSizeBytes = stats.size;
+  if (fileSizeBytes <= 0 || fileSizeBytes > WORKER_CONFIG.MAX_INPUT_FILE_BYTES) {
+    return {
+      formatName: 'unknown',
+      durationSeconds: 0,
+      fileSizeBytes,
+      bitrateKbps: 0,
+      width: 0,
+      height: 0,
+      videoCodec: 'none',
+      audioCodec: 'none',
+      fps: 0,
+      hasAudio: false,
+      isValid: false,
+      error: 'Media file size is invalid or exceeds permitted limits.'
+    };
+  }
 
   try {
-    const { stdout } = await execFileAsync(WORKER_CONFIG.FFPROBE_PATH, [
-      '-v', 'quiet',
-      '-print_format', 'json',
-      '-show_format',
-      '-show_streams',
-      filePath
-    ]);
+    // SEC-04: Restrict FFprobe protocol whitelist to local files only & enforce hard timeout
+    const { stdout } = await execFileAsync(
+      WORKER_CONFIG.FFPROBE_PATH,
+      [
+        '-v', 'quiet',
+        '-protocol_whitelist', 'file',
+        '-print_format', 'json',
+        '-show_format',
+        '-show_streams',
+        filePath
+      ],
+      {
+        timeout: WORKER_CONFIG.FFPROBE_TIMEOUT_MS,
+        maxBuffer: 2 * 1024 * 1024
+      }
+    );
 
     const parsed = JSON.parse(stdout);
     const videoStream = parsed.streams?.find((s: any) => s.codec_type === 'video');
     const audioStream = parsed.streams?.find((s: any) => s.codec_type === 'audio');
+
+    if (!videoStream && !audioStream) {
+      return {
+        formatName: 'unknown',
+        durationSeconds: 0,
+        fileSizeBytes,
+        bitrateKbps: 0,
+        width: 0,
+        height: 0,
+        videoCodec: 'none',
+        audioCodec: 'none',
+        fps: 0,
+        hasAudio: false,
+        isValid: false,
+        error: 'File does not contain any valid video or audio streams.'
+      };
+    }
 
     const duration = parseFloat(parsed.format?.duration || videoStream?.duration || '0');
     const width = parseInt(videoStream?.width || '1920', 10);
@@ -83,20 +125,38 @@ export async function probeVideo(filePath: string): Promise<VideoMetadata> {
       isValid: true
     };
   } catch (err: any) {
-    // If ffprobe binary is not present or failed, provide fallback metadata from file stats
-    const simulatedDuration = Math.max(30, Math.min(7200, Math.round(fileSizeBytes / (300 * 1024))));
+    // Only allow simulated metadata fallback in non-production environments when ffprobe binary itself is missing (ENOENT)
+    if (err?.code === 'ENOENT' && process.env.NODE_ENV !== 'production') {
+      const simulatedDuration = Math.max(30, Math.min(7200, Math.round(fileSizeBytes / (300 * 1024))));
+      return {
+        formatName: 'mp4,mov',
+        durationSeconds: simulatedDuration,
+        fileSizeBytes,
+        bitrateKbps: 3500,
+        width: 1920,
+        height: 1080,
+        videoCodec: 'h264',
+        audioCodec: 'aac',
+        fps: 30,
+        hasAudio: true,
+        isValid: true
+      };
+    }
+
+    // Fail closed on corrupted files, timeouts, or invalid media
     return {
-      formatName: 'mp4,mov',
-      durationSeconds: simulatedDuration,
+      formatName: 'unknown',
+      durationSeconds: 0,
       fileSizeBytes,
-      bitrateKbps: 3500,
-      width: 1920,
-      height: 1080,
-      videoCodec: 'h264',
-      audioCodec: 'aac',
-      fps: 30,
-      hasAudio: true,
-      isValid: true
+      bitrateKbps: 0,
+      width: 0,
+      height: 0,
+      videoCodec: 'none',
+      audioCodec: 'none',
+      fps: 0,
+      hasAudio: false,
+      isValid: false,
+      error: err?.killed ? 'Media probe timed out.' : 'Media probe failed: file is invalid or unsupported.'
     };
   }
 }

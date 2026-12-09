@@ -1183,7 +1183,8 @@ export default function HomePage() {
                 My List ({myListIds.length})
               </button>
             </li>
-            {['ADMIN', 'OWNER', 'EDITOR', 'MODERATOR'].includes(user.role) && (
+            {user.email?.trim().toLowerCase() === 'vivekrautela03@gmail.com' &&
+              ['ADMIN', 'OWNER'].includes(user.role) && (
               <li>
                 <button
                   type="button"
@@ -1305,7 +1306,8 @@ export default function HomePage() {
                   <div className="dropdown-user-email">{user.email}</div>
                 </div>
 
-                {['ADMIN', 'OWNER', 'EDITOR', 'MODERATOR'].includes(user.role) && (
+                {user.email?.trim().toLowerCase() === 'vivekrautela03@gmail.com' &&
+                  ['ADMIN', 'OWNER'].includes(user.role) && (
                   <button
                     type="button"
                     className="dropdown-link-item"

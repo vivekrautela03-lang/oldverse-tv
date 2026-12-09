@@ -5,6 +5,13 @@ import { ThumbnailGenerator } from './thumbnails.js';
 import { ManifestValidator } from './validator.js';
 import { probeVideo } from './ffprobe.js';
 import { WORKER_CONFIG } from './config.js';
+import {
+  WorkerSecurityError,
+  assertSafeContentId,
+  resolveSafeInputPath,
+  verifyWorkerRequest,
+  signWorkerRequest
+} from './security.js';
 
 export {
   MediaProcessingQueue,
@@ -12,22 +19,32 @@ export {
   ThumbnailGenerator,
   ManifestValidator,
   probeVideo,
-  WORKER_CONFIG
+  WORKER_CONFIG,
+  WorkerSecurityError,
+  assertSafeContentId,
+  resolveSafeInputPath,
+  verifyWorkerRequest,
+  signWorkerRequest
 };
 export type { MediaJob };
 
-function readJsonBody(req: http.IncomingMessage): Promise<Record<string, any>> {
+function readRawBody(req: http.IncomingMessage, maxBytes: number = WORKER_CONFIG.MAX_JSON_BODY_BYTES): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-    req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8').trim();
-      if (!raw) return resolve({});
-      try {
-        resolve(JSON.parse(raw));
-      } catch (err) {
-        reject(err);
+    let totalBytes = 0;
+
+    req.on('data', (chunk) => {
+      const buf = Buffer.from(chunk);
+      totalBytes += buf.length;
+      if (totalBytes > maxBytes) {
+        req.destroy();
+        reject(new WorkerSecurityError('Request body exceeds maximum allowed size.', 413, 'PAYLOAD_TOO_LARGE'));
+        return;
       }
+      chunks.push(buf);
+    });
+    req.on('end', () => {
+      resolve(Buffer.concat(chunks).toString('utf8'));
     });
     req.on('error', reject);
   });
@@ -37,12 +54,19 @@ function sendJson(res: http.ServerResponse, statusCode: number, payload: unknown
   const body = JSON.stringify(payload);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json',
-    'Content-Length': Buffer.byteLength(body)
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
   });
   res.end(body);
 }
 
-export function createWorkerServer(): http.Server {
+export interface WorkerServerOptions {
+  authSecret?: string;
+  inputDir?: string;
+}
+
+export function createWorkerServer(options: WorkerServerOptions = {}): http.Server {
   const queue = MediaProcessingQueue.getInstance();
 
   return http.createServer(async (req, res) => {
@@ -51,14 +75,19 @@ export function createWorkerServer(): http.Server {
     const pathname = url.pathname.replace(/\/+$/, '') || '/';
 
     try {
+      // Minimal health check (no job enumeration or internal state leak)
       if (method === 'GET' && (pathname === '/health' || pathname === '/')) {
         return sendJson(res, 200, {
           status: 'ok',
           service: 'oldverse-media-worker',
-          totalJobs: queue.getAllJobs().length,
           timestamp: new Date().toISOString()
         });
       }
+
+      const rawBody = method === 'POST' || method === 'PUT' || method === 'PATCH' ? await readRawBody(req) : '';
+
+      // SEC-04: Require HMAC-SHA256 service-to-service authentication on ALL job endpoints
+      verifyWorkerRequest(req, pathname, rawBody, options.authSecret);
 
       if (method === 'GET' && pathname === '/jobs') {
         return sendJson(res, 200, {
@@ -69,6 +98,9 @@ export function createWorkerServer(): http.Server {
 
       if (method === 'GET' && pathname.startsWith('/jobs/')) {
         const jobId = decodeURIComponent(pathname.slice('/jobs/'.length));
+        if (!/^[a-zA-Z0-9_-]{1,100}$/.test(jobId)) {
+          return sendJson(res, 400, { error: 'INVALID_JOB_ID', message: 'Invalid job identifier.' });
+        }
         const job = queue.getJob(jobId);
         if (!job) {
           return sendJson(res, 404, { error: 'NOT_FOUND', message: 'Media job not found' });
@@ -77,26 +109,34 @@ export function createWorkerServer(): http.Server {
       }
 
       if (method === 'POST' && pathname === '/jobs') {
-        const body = await readJsonBody(req);
-        const contentId = typeof body.contentId === 'string' ? body.contentId.trim() : '';
-        const inputFilePath = typeof body.inputFilePath === 'string' ? body.inputFilePath.trim() : '';
-
-        if (!contentId || !inputFilePath) {
-          return sendJson(res, 400, {
-            error: 'INVALID_REQUEST',
-            message: 'Both contentId and inputFilePath are required'
-          });
+        let body: Record<string, any> = {};
+        if (rawBody.trim()) {
+          try {
+            body = JSON.parse(rawBody);
+          } catch {
+            return sendJson(res, 400, { error: 'INVALID_JSON', message: 'Malformed JSON body.' });
+          }
         }
 
-        const job = queue.addJob(contentId, inputFilePath);
+        const safeContentId = assertSafeContentId(body.contentId);
+        const safeInputPath = resolveSafeInputPath(body.inputFilePath, options.inputDir || WORKER_CONFIG.INPUT_DIR);
+
+        const job = queue.addJob(safeContentId, safeInputPath);
         return sendJson(res, 201, { success: true, job });
       }
 
-      return sendJson(res, 404, { error: 'NOT_FOUND', message: `Route ${method} ${pathname} not found` });
+      return sendJson(res, 404, { error: 'NOT_FOUND', message: 'Endpoint not found.' });
     } catch (err: any) {
+      if (err instanceof WorkerSecurityError) {
+        return sendJson(res, err.statusCode, {
+          error: err.code,
+          message: err.message
+        });
+      }
+      console.error('[Worker] Unhandled request error:', err?.message || err);
       return sendJson(res, 500, {
         error: 'WORKER_ERROR',
-        message: err?.message || 'Unexpected media worker error'
+        message: 'Unexpected media worker error.'
       });
     }
   });
@@ -105,14 +145,17 @@ export function createWorkerServer(): http.Server {
 // Standalone daemon + internal HTTP server entry point
 if (process.argv[1]?.endsWith('index.js') || process.argv[1]?.endsWith('index.ts')) {
   const port = Number(process.env.PORT || (process.env.VERCEL ? 80 : 4001));
-  const host = process.env.HOST || '0.0.0.0';
+  const host = process.env.HOST || (process.env.VERCEL ? '0.0.0.0' : '127.0.0.1');
+
+  if (process.env.NODE_ENV === 'production' && (!process.env.WORKER_AUTH_SECRET || process.env.WORKER_AUTH_SECRET.trim().length < 32)) {
+    console.error('[Worker] FATAL: WORKER_AUTH_SECRET (min 32 chars) must be configured in production.');
+    process.exit(1);
+  }
 
   console.log('----------------------------------------------------');
   console.log('   THEOLDVERSE TV — DEDICATED MEDIA PROCESSING WORKER');
   console.log('----------------------------------------------------');
   console.log(`[Worker] Concurrency: ${WORKER_CONFIG.MAX_CONCURRENT_JOBS}`);
-  console.log(`[Worker] HLS Output: ${WORKER_CONFIG.OUTPUT_DIR}`);
-  console.log(`[Worker] Thumbnails Output: ${WORKER_CONFIG.THUMBNAILS_DIR}`);
 
   const queue = MediaProcessingQueue.getInstance();
 

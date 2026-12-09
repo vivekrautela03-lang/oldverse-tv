@@ -22,7 +22,8 @@ export class AuthError extends Error {
   constructor(
     message: string,
     public statusCode: number = 400,
-    public code: string = 'AUTH_ERROR'
+    public code: string = 'AUTH_ERROR',
+    public retryAfterSeconds?: number
   ) {
     super(message);
     this.name = 'AuthError';
@@ -133,8 +134,9 @@ export class AuthService {
   }
 
   /**
-   * Verify and consume a 6-digit OTP from public.email_verification_tokens.
-   * Returns the matching userId if valid, or null otherwise.
+   * Atomically verify and consume a single-use 6-digit OTP from public.email_verification_tokens.
+   * Uses a conditional UPDATE ... WHERE usedAt IS NULL AND expiresAt > now RETURNING ...
+   * to prevent TOCTOU replay races under concurrent requests.
    */
   private static async consumeSixDigitOtp(normalizedEmail: string, otp: string): Promise<string | null> {
     const adminClient = SupabaseService.getAdminClient();
@@ -145,22 +147,17 @@ export class AuthService {
 
     const { data, error } = await adminClient
       .from('email_verification_tokens')
-      .select('id, userId, expiresAt, usedAt')
+      .update({ usedAt: nowIso })
       .eq('tokenHash', tokenHash)
       .is('usedAt', null)
       .gt('expiresAt', nowIso)
-      .order('createdAt', { ascending: false })
+      .select('id, userId')
       .limit(1)
       .maybeSingle();
 
     if (error || !data) {
       return null;
     }
-
-    await adminClient
-      .from('email_verification_tokens')
-      .update({ usedAt: nowIso })
-      .eq('id', data.id);
 
     return data.userId;
   }
@@ -174,7 +171,7 @@ export class AuthService {
    *   so the real user account is still created in Supabase and verifiable with the real Supabase OTP.
    */
   static async register(input: RegisterInput, clientIp: string) {
-    const ipLimit = RateLimiterService.checkRateLimit(
+    const ipLimit = await RateLimiterService.checkRateLimitDistributed(
       `register:ip:${clientIp}`,
       SECURITY_CONFIG.RATE_LIMITS.REGISTER_PER_IP.max,
       SECURITY_CONFIG.RATE_LIMITS.REGISTER_PER_IP.windowMs
@@ -183,7 +180,8 @@ export class AuthService {
       throw new AuthError(
         `Too many registration attempts. Please try again in ${ipLimit.retryAfterSeconds} seconds.`,
         429,
-        'RATE_LIMIT_EXCEEDED'
+        'RATE_LIMIT_EXCEEDED',
+        ipLimit.retryAfterSeconds
       );
     }
 
@@ -300,7 +298,7 @@ export class AuthService {
           fallbackReason ||
           'Supabase built-in mailer could not deliver to this email. Add SMTP_HOST, SMTP_USER, and SMTP_PASSWORD in backend/.env (or configure Custom SMTP in Supabase Dashboard) to deliver real emails to external inboxes. In local dev, the real Supabase OTP was printed in the backend terminal.';
 
-        if (env.NODE_ENV !== 'production') {
+        if (env.NODE_ENV !== 'production' && env.ENABLE_DEV_EMAIL_ADAPTER) {
           console.log('\n======================================================');
           console.log('[SUPABASE REAL-TIME OTP — CUSTOM SMTP NOT CONFIGURED]');
           console.log(`Email: ${normalizedEmail}`);
@@ -408,26 +406,66 @@ export class AuthService {
   }
 
   /**
-   * Resend real Supabase verification email + OTP for an unverified account.
+   * Resend real Supabase verification email + OTP strictly for UNVERIFIED accounts only.
+   * SEC-05A: Never issues an OTP or magiclink for an already-verified account (prevents ATO),
+   * and returns a generic response to prevent account enumeration.
    */
   static async resendVerification(input: ResendVerificationInput, clientIp: string) {
     const normalizedEmail = CryptoService.normalizeEmail(input.email);
 
-    const ipLimit = RateLimiterService.checkRateLimit(
+    const ipLimit = await RateLimiterService.checkRateLimitDistributed(
       `resend_verify:ip:${clientIp}`,
-      10,
-      15 * 60 * 1000
+      SECURITY_CONFIG.RATE_LIMITS.RESEND_VERIFY_PER_IP.max,
+      SECURITY_CONFIG.RATE_LIMITS.RESEND_VERIFY_PER_IP.windowMs
     );
     if (!ipLimit.allowed) {
       throw new AuthError(
         `Too many resend requests. Please wait ${ipLimit.retryAfterSeconds} seconds.`,
         429,
-        'RATE_LIMIT_EXCEEDED'
+        'RATE_LIMIT_EXCEEDED',
+        ipLimit.retryAfterSeconds
+      );
+    }
+
+    const accountLimit = await RateLimiterService.checkRateLimitDistributed(
+      `resend_verify:account:${normalizedEmail}`,
+      SECURITY_CONFIG.RATE_LIMITS.RESEND_VERIFY_PER_ACCOUNT.max,
+      SECURITY_CONFIG.RATE_LIMITS.RESEND_VERIFY_PER_ACCOUNT.windowMs
+    );
+    if (!accountLimit.allowed) {
+      throw new AuthError(
+        `Too many verification emails requested for this address. Please wait ${accountLimit.retryAfterSeconds} seconds.`,
+        429,
+        'RATE_LIMIT_EXCEEDED',
+        accountLimit.retryAfterSeconds
       );
     }
 
     const { adminClient, publicClient } = assertSupabaseReady();
     const emailRedirectTo = `${env.WEB_ORIGIN.replace(/\/$/, '')}/verify-email`;
+
+    const genericSuccess = {
+      success: true,
+      emailSent: true,
+      message: 'If an unverified account exists for this email address, a new verification code has been sent.'
+    };
+
+    // Guard: check if the account exists and is actually unverified BEFORE issuing any OTP
+    const publicRow = await SupabaseService.getPublicUserRow('', normalizedEmail);
+    let targetAuthUser: SupabaseAuthUser | null = null;
+    if (publicRow?.id) {
+      const { data: byId } = await adminClient.auth.admin.getUserById(publicRow.id);
+      targetAuthUser = byId?.user || null;
+    }
+    if (!targetAuthUser) {
+      const { data: pageData } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 200 });
+      targetAuthUser =
+        (pageData?.users || []).find((u) => (u.email || '').toLowerCase() === normalizedEmail) || null;
+    }
+
+    if (!targetAuthUser || Boolean(targetAuthUser.email_confirmed_at)) {
+      return genericSuccess;
+    }
 
     const resendViaAdminLink = async () => {
       const { data: linkData, error: linkErr } = await adminClient.auth.admin.generateLink({
@@ -437,7 +475,7 @@ export class AuthService {
       });
 
       if (linkErr || !linkData?.user) {
-        throw mapSupabaseAuthError(linkErr, 'Could not generate a new verification OTP for this email.');
+        return genericSuccess;
       }
 
       const actionLink = linkData.properties?.action_link;
@@ -458,19 +496,15 @@ export class AuthService {
         });
         if (!smtpResult.sent) {
           throw new AuthError(
-            `Failed to send OTP email via SMTP: ${smtpResult.error || 'Check SMTP credentials.'}`,
+            'Failed to send verification email. Please try again later.',
             502,
             'EMAIL_DELIVERY_FAILED'
           );
         }
-        return {
-          success: true,
-          emailSent: true,
-          message: 'A fresh real-time verification OTP email has been sent to your inbox.'
-        };
+        return genericSuccess;
       }
 
-      if (env.NODE_ENV !== 'production') {
+      if (env.NODE_ENV !== 'production' && env.ENABLE_DEV_EMAIL_ADAPTER) {
         console.log('\n======================================================');
         console.log('[SUPABASE REAL-TIME RESEND OTP — CUSTOM SMTP NOT CONFIGURED]');
         console.log(`Email: ${normalizedEmail}`);
@@ -483,8 +517,8 @@ export class AuthService {
         success: true,
         emailSent: false,
         emailDeliveryWarning:
-          'New real Supabase OTP generated, but Custom SMTP is not configured yet (check backend terminal in local dev, or add SMTP credentials in backend/.env).',
-        message: 'A new real Supabase OTP was generated. Configure Custom SMTP for real inbox delivery or check the backend terminal in local dev.'
+          'New real Supabase OTP generated, but Custom SMTP is not configured yet.',
+        message: 'A new verification code was generated.'
       };
     };
 
@@ -513,42 +547,46 @@ export class AuthService {
       throw mapSupabaseAuthError(error, 'Could not resend verification email right now.');
     }
 
-    return {
-      success: true,
-      emailSent: true,
-      message: 'A new verification email has been sent. Please check your inbox and spam folder.'
-    };
+    return genericSuccess;
   }
 
   /**
    * Authenticate with real Supabase Auth email + password credentials.
+   * Supports stricter rate-limit bucket for admin/studio login portal.
    */
-  static async login(input: LoginInput, clientIp: string) {
+  static async login(input: LoginInput, clientIp: string, options?: { isAdminPortal?: boolean }) {
     const normalizedEmail = CryptoService.normalizeEmail(input.email);
+    const isAdminPortal = Boolean(options?.isAdminPortal);
+    const ipPrefix = isAdminPortal ? 'admin_login:ip:' : 'login:ip:';
+    const acctPrefix = isAdminPortal ? 'admin_login:account:' : 'login:account:';
+    const ipRule = isAdminPortal ? SECURITY_CONFIG.RATE_LIMITS.ADMIN_LOGIN_PER_IP : SECURITY_CONFIG.RATE_LIMITS.LOGIN_PER_IP;
+    const acctRule = isAdminPortal ? SECURITY_CONFIG.RATE_LIMITS.ADMIN_LOGIN_PER_ACCOUNT : SECURITY_CONFIG.RATE_LIMITS.LOGIN_PER_ACCOUNT;
 
-    const ipLimit = RateLimiterService.checkRateLimit(
-      `login:ip:${clientIp}`,
-      SECURITY_CONFIG.RATE_LIMITS.LOGIN_PER_IP.max,
-      SECURITY_CONFIG.RATE_LIMITS.LOGIN_PER_IP.windowMs
+    const ipLimit = await RateLimiterService.checkRateLimitDistributed(
+      `${ipPrefix}${clientIp}`,
+      ipRule.max,
+      ipRule.windowMs
     );
     if (!ipLimit.allowed) {
       throw new AuthError(
         `Too many login attempts. Please try again in ${ipLimit.retryAfterSeconds} seconds.`,
         429,
-        'RATE_LIMIT_EXCEEDED'
+        'RATE_LIMIT_EXCEEDED',
+        ipLimit.retryAfterSeconds
       );
     }
 
-    const accountLimit = RateLimiterService.checkRateLimit(
-      `login:account:${normalizedEmail}`,
-      SECURITY_CONFIG.RATE_LIMITS.LOGIN_PER_ACCOUNT.max,
-      SECURITY_CONFIG.RATE_LIMITS.LOGIN_PER_ACCOUNT.windowMs
+    const accountLimit = await RateLimiterService.checkRateLimitDistributed(
+      `${acctPrefix}${normalizedEmail}`,
+      acctRule.max,
+      acctRule.windowMs
     );
     if (!accountLimit.allowed) {
       throw new AuthError(
         `Too many failed attempts for this account. Please try again in ${accountLimit.retryAfterSeconds} seconds.`,
         429,
-        'ACCOUNT_LOCKED_TEMPORARILY'
+        'ACCOUNT_LOCKED_TEMPORARILY',
+        accountLimit.retryAfterSeconds
       );
     }
 
@@ -588,7 +626,7 @@ export class AuthService {
       }).catch(() => {});
     }
 
-    RateLimiterService.reset(`login:account:${normalizedEmail}`);
+    RateLimiterService.reset(`${acctPrefix}${normalizedEmail}`);
 
     const expiresAt = data.session.expires_at
       ? new Date(data.session.expires_at * 1000)
@@ -684,8 +722,41 @@ export class AuthService {
 
   /**
    * Complete email verification from real Supabase confirmation links (hash tokens, token_hash, PKCE code, or OTP).
+   * SEC-05A: Strictly rate-limited per IP and per account email, atomic single-use OTP consumption,
+   * and never grants passwordless auto-login to already-verified accounts.
    */
-  static async verifyEmail(input: VerifyEmailInput) {
+  static async verifyEmail(input: VerifyEmailInput, clientIp: string = '127.0.0.1') {
+    const ipLimit = await RateLimiterService.checkRateLimitDistributed(
+      `verify_otp:ip:${clientIp}`,
+      SECURITY_CONFIG.RATE_LIMITS.VERIFY_OTP_PER_IP.max,
+      SECURITY_CONFIG.RATE_LIMITS.VERIFY_OTP_PER_IP.windowMs
+    );
+    if (!ipLimit.allowed) {
+      throw new AuthError(
+        `Too many verification attempts. Please wait ${ipLimit.retryAfterSeconds} seconds and try again.`,
+        429,
+        'RATE_LIMIT_EXCEEDED',
+        ipLimit.retryAfterSeconds
+      );
+    }
+
+    const normalizedInputEmail = input.email ? CryptoService.normalizeEmail(input.email) : undefined;
+    if (normalizedInputEmail) {
+      const acctLimit = await RateLimiterService.checkRateLimitDistributed(
+        `verify_otp:account:${normalizedInputEmail}`,
+        SECURITY_CONFIG.RATE_LIMITS.VERIFY_OTP_PER_ACCOUNT.max,
+        SECURITY_CONFIG.RATE_LIMITS.VERIFY_OTP_PER_ACCOUNT.windowMs
+      );
+      if (!acctLimit.allowed) {
+        throw new AuthError(
+          `Too many invalid verification attempts for this account. Please wait ${acctLimit.retryAfterSeconds} seconds or request a new code.`,
+          429,
+          'OTP_ATTEMPTS_EXCEEDED',
+          acctLimit.retryAfterSeconds
+        );
+      }
+    }
+
     const { adminClient, publicClient } = assertSupabaseReady();
 
     let supabaseUser: SupabaseAuthUser | null = null;
@@ -722,9 +793,12 @@ export class AuthService {
       const normalizedEmail = CryptoService.normalizeEmail(input.email);
       const cleanToken = input.token.replace(/\s+/g, '');
 
-      // 1. Check our cryptographically hashed 6-digit OTP in public.email_verification_tokens first
+      // 1. Check our cryptographically hashed single-use 6-digit OTP in public.email_verification_tokens first
       const matchedUserId = await this.consumeSixDigitOtp(normalizedEmail, cleanToken);
       if (matchedUserId) {
+        const { data: existingBeforeConfirm } = await adminClient.auth.admin.getUserById(matchedUserId);
+        const wasAlreadyConfirmed = Boolean(existingBeforeConfirm?.user?.email_confirmed_at);
+
         const { data: confirmedData, error: confirmErr } = await adminClient.auth.admin.updateUserById(
           matchedUserId,
           { email_confirm: true }
@@ -734,19 +808,21 @@ export class AuthService {
         }
         supabaseUser = confirmedData.user;
 
-        // Issue a real Supabase Auth session (JWT access + refresh token) for seamless auto-login
-        const { data: sessionLink } = await adminClient.auth.admin.generateLink({
-          type: 'magiclink',
-          email: normalizedEmail
-        });
-        const hashedToken = sessionLink?.properties?.hashed_token;
-        if (hashedToken) {
-          const { data: sessionRes } = await publicClient.auth.verifyOtp({
-            token_hash: hashedToken,
-            type: 'magiclink'
+        // Only issue auto-login session when transitioning an unverified signup account to verified
+        if (!wasAlreadyConfirmed) {
+          const { data: sessionLink } = await adminClient.auth.admin.generateLink({
+            type: 'magiclink',
+            email: normalizedEmail
           });
-          accessToken = sessionRes?.session?.access_token;
-          refreshToken = sessionRes?.session?.refresh_token;
+          const hashedToken = sessionLink?.properties?.hashed_token;
+          if (hashedToken) {
+            const { data: sessionRes } = await publicClient.auth.verifyOtp({
+              token_hash: hashedToken,
+              type: 'magiclink'
+            });
+            accessToken = sessionRes?.session?.access_token;
+            refreshToken = sessionRes?.session?.refresh_token;
+          }
         }
       } else {
         // 2. Fallback: verify native Supabase OTP types ('signup', 'email', 'magiclink')
@@ -810,6 +886,10 @@ export class AuthService {
       status: UserStatus.ACTIVE
     });
 
+    if (normalizedInputEmail) {
+      RateLimiterService.reset(`verify_otp:account:${normalizedInputEmail}`);
+    }
+
     return {
       success: true,
       user: safeUser,
@@ -859,7 +939,7 @@ export class AuthService {
    * Send a REAL password reset email via Supabase Auth.
    */
   static async forgotPassword(input: ForgotPasswordInput, clientIp: string) {
-    const ipLimit = RateLimiterService.checkRateLimit(
+    const ipLimit = await RateLimiterService.checkRateLimitDistributed(
       `forgot_pwd:ip:${clientIp}`,
       SECURITY_CONFIG.RATE_LIMITS.FORGOT_PASSWORD_PER_IP.max,
       SECURITY_CONFIG.RATE_LIMITS.FORGOT_PASSWORD_PER_IP.windowMs
@@ -868,7 +948,8 @@ export class AuthService {
       throw new AuthError(
         `Too many password reset requests. Please try again in ${ipLimit.retryAfterSeconds} seconds.`,
         429,
-        'RATE_LIMIT_EXCEEDED'
+        'RATE_LIMIT_EXCEEDED',
+        ipLimit.retryAfterSeconds
       );
     }
 
@@ -923,7 +1004,7 @@ export class AuthService {
    * and revoke all active sessions globally.
    */
   static async resetPassword(input: ResetPasswordInput, clientIp: string) {
-    const ipLimit = RateLimiterService.checkRateLimit(
+    const ipLimit = await RateLimiterService.checkRateLimitDistributed(
       `reset_pwd:ip:${clientIp}`,
       SECURITY_CONFIG.RATE_LIMITS.RESET_PASSWORD_PER_IP.max,
       SECURITY_CONFIG.RATE_LIMITS.RESET_PASSWORD_PER_IP.windowMs
@@ -932,7 +1013,8 @@ export class AuthService {
       throw new AuthError(
         `Too many reset attempts. Please try again in ${ipLimit.retryAfterSeconds} seconds.`,
         429,
-        'RATE_LIMIT_EXCEEDED'
+        'RATE_LIMIT_EXCEEDED',
+        ipLimit.retryAfterSeconds
       );
     }
 
@@ -1060,11 +1142,27 @@ export class AuthService {
 
   /**
    * Change password for an authenticated user after verifying current password against Supabase Auth.
+   * SEC-05C: Globally revokes all prior sessions and rotates to a fresh session token.
    */
   static async changePassword(
     user: SafeUser,
-    data: { currentPassword: string; newPassword: string }
-  ): Promise<{ success: boolean; message: string }> {
+    data: { currentPassword: string; newPassword: string },
+    currentAccessToken?: string
+  ): Promise<{ success: boolean; message: string; accessToken?: string; refreshToken?: string }> {
+    const acctLimit = await RateLimiterService.checkRateLimitDistributed(
+      `change_pwd:account:${user.id}`,
+      SECURITY_CONFIG.RATE_LIMITS.CHANGE_PASSWORD_PER_ACCOUNT.max,
+      SECURITY_CONFIG.RATE_LIMITS.CHANGE_PASSWORD_PER_ACCOUNT.windowMs
+    );
+    if (!acctLimit.allowed) {
+      throw new AuthError(
+        `Too many password change attempts. Please try again in ${acctLimit.retryAfterSeconds} seconds.`,
+        429,
+        'RATE_LIMIT_EXCEEDED',
+        acctLimit.retryAfterSeconds
+      );
+    }
+
     const { adminClient, publicClient } = assertSupabaseReady();
 
     // 1. Verify current password directly with Supabase Auth
@@ -1077,23 +1175,41 @@ export class AuthService {
       throw new AuthError('Current password is incorrect.', 400, 'INVALID_PASSWORD');
     }
 
-    // 2. Update password via Supabase Admin API
+    // 2. Update password & stamp sessionRevokedAt in app_metadata to invalidate all prior sessions
+    const revokedAt = Date.now();
+    const mergedAppMeta = {
+      ...(verifyData.user.app_metadata || {}),
+      sessionRevokedAt: revokedAt
+    };
+
     const { error: updateErr } = await adminClient.auth.admin.updateUserById(user.id, {
-      password: data.newPassword
+      password: data.newPassword,
+      app_metadata: mergedAppMeta
     });
 
     if (updateErr) {
       throw mapSupabaseAuthError(updateErr, 'Failed to update password.');
     }
 
-    // Sign out the temporary verification session
+    // 3. Sign out prior sessions globally
     if (verifyData.session?.access_token) {
-      await adminClient.auth.admin.signOut(verifyData.session.access_token, 'local').catch(() => {});
+      await adminClient.auth.admin.signOut(verifyData.session.access_token, 'global').catch(() => {});
     }
+    if (currentAccessToken) {
+      await adminClient.auth.admin.signOut(currentAccessToken, 'global').catch(() => {});
+    }
+
+    // 4. Issue a fresh rotated session for the active caller
+    const { data: rotated } = await publicClient.auth.signInWithPassword({
+      email: user.email,
+      password: data.newPassword
+    });
 
     return {
       success: true,
-      message: 'Password updated successfully.'
+      message: 'Password updated successfully and all other sessions have been signed out.',
+      accessToken: rotated?.session?.access_token,
+      refreshToken: rotated?.session?.refresh_token
     };
   }
 }
