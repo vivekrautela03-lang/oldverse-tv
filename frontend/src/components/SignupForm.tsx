@@ -28,7 +28,7 @@ export const SignupForm: React.FC<SignupFormProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [verificationPending, setVerificationPending] = useState(false);
-  const [otpLength, setOtpLength] = useState<number>(8);
+  const [otpLength, setOtpLength] = useState<number>(6);
   const [emailDeliveryWarning, setEmailDeliveryWarning] = useState<string | undefined>(undefined);
 
   // Exact criteria matching backend OWASP Argon2id password policy
@@ -140,12 +140,10 @@ export const SignupForm: React.FC<SignupFormProps> = ({
       setVerificationPending(true);
 
       showToast(
-        isHindi ? 'खाता बनाया गया' : 'Account Created',
-        res.emailSent
-          ? isHindi
-            ? `खाता डेटाबेस में बन गया है और ${email.trim()} पर OTP ईमेल भेजा गया है।`
-            : `Account created in database! Check ${email.trim()} and enter your real-time OTP.`
-          : res.message || `Account created in database! Enter your real-time OTP to verify ${email.trim()}.`,
+        isHindi ? 'ईमेल भेजा गया' : 'Verification Email Sent',
+        isHindi
+          ? `${email.trim()} पर 6-अंकीय OTP ईमेल भेजा गया है।`
+          : `Verification email & 6-digit OTP sent to ${email.trim()}.`,
         res.emailSent ? 'success' : 'info'
       );
     } catch (err: unknown) {

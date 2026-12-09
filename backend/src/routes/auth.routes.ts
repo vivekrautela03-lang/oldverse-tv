@@ -76,8 +76,8 @@ export const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       message: result.rawSessionToken
         ? 'Registration successful. You are now logged in.'
         : result.emailSent
-        ? 'Account created in database! A real-time verification email & OTP has been sent to your inbox.'
-        : 'Account created in database! Enter your real-time Supabase OTP below to activate your account.',
+        ? 'Verification email & 6-digit OTP sent to your inbox.'
+        : 'Enter your 6-digit verification OTP below to activate your account.',
       user: result.user,
       accountCreatedInDatabase: result.accountCreatedInDatabase,
       emailSent: result.emailSent,

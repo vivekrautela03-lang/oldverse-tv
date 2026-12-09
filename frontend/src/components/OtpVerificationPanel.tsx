@@ -17,7 +17,7 @@ interface OtpVerificationPanelProps {
 
 export const OtpVerificationPanel: React.FC<OtpVerificationPanelProps> = ({
   email,
-  otpLength = 8,
+  otpLength = 6,
   isHindi,
   accountJustCreated = true,
   emailDeliveryWarning: initialDeliveryWarning,
@@ -213,33 +213,20 @@ export const OtpVerificationPanel: React.FC<OtpVerificationPanelProps> = ({
           padding: '12px 14px',
           marginBottom: '20px',
           textAlign: 'left',
-          fontSize: '0.8125rem',
-          color: '#065F46',
+          fontSize: '0.84rem',
+          color: '#047857',
           display: 'flex',
-          flexDirection: 'column',
-          gap: '4px'
+          alignItems: 'center',
+          gap: '8px',
+          fontWeight: 600
         }}
       >
-        {accountJustCreated && (
-          <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>✓</span>
-            <span>
-              {isHindi ? 'खाता डेटाबेस में बन गया है' : 'Account created & saved in database'}
-            </span>
-          </div>
-        )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#047857' }}>
-          <span>✉</span>
-          <span>
-            {deliveryWarning
-              ? isHindi
-                ? `खाता सक्रिय करने के लिए रियल-टाइम OTP तैयार है (${email})`
-                : `Real-time Supabase OTP generated for ${email}`
-              : isHindi
-              ? `सत्यापन ईमेल और OTP भेजा गया: ${email}`
-              : `Verification email & OTP sent to ${email}`}
-          </span>
-        </div>
+        <span>✉</span>
+        <span>
+          {isHindi
+            ? `सत्यापन ईमेल और 6-अंकीय OTP भेजा गया: ${email}`
+            : `Verification email & OTP sent to ${email}`}
+        </span>
       </div>
 
       {deliveryWarning && (

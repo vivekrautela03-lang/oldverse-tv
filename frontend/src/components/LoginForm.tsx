@@ -125,7 +125,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
     return (
       <OtpVerificationPanel
         email={email.trim()}
-        otpLength={8}
+        otpLength={6}
         isHindi={isHindi}
         accountJustCreated={false}
         showToast={showToast}

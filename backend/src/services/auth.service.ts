@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { UserStatus, UserRole } from '@prisma/client';
 import { User as SupabaseAuthUser } from '@supabase/supabase-js';
 import { env } from '../config/env.js';
@@ -96,7 +97,75 @@ function mapSupabaseAuthError(err: any, fallbackMessage: string, fallbackStatus 
 
 export class AuthService {
   /**
-   * Register a real user account in Supabase Auth + public.users and deliver a real confirmation OTP email.
+   * Generate a cryptographically secure 6-digit OTP, store its SHA-256 hash in
+   * public.email_verification_tokens (15-min expiry), and invalidate older unused codes.
+   */
+  private static async issueSixDigitOtp(userId: string, normalizedEmail: string): Promise<string> {
+    const adminClient = SupabaseService.getAdminClient();
+    const otp = crypto.randomInt(100000, 1000000).toString();
+
+    if (adminClient) {
+      const nowIso = new Date().toISOString();
+      const expiresIso = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+      const tokenHash = CryptoService.hashToken(`otp:${normalizedEmail}:${otp}`);
+
+      await adminClient
+        .from('email_verification_tokens')
+        .update({ usedAt: nowIso })
+        .eq('userId', userId)
+        .is('usedAt', null);
+
+      const { error: insertErr } = await adminClient.from('email_verification_tokens').insert({
+        id: crypto.randomUUID(),
+        userId,
+        tokenHash,
+        expiresAt: expiresIso,
+        createdAt: nowIso
+      });
+
+      if (insertErr) {
+        console.error('[AuthService] Failed to store 6-digit OTP token:', insertErr.message);
+      }
+    }
+
+    return otp;
+  }
+
+  /**
+   * Verify and consume a 6-digit OTP from public.email_verification_tokens.
+   * Returns the matching userId if valid, or null otherwise.
+   */
+  private static async consumeSixDigitOtp(normalizedEmail: string, otp: string): Promise<string | null> {
+    const adminClient = SupabaseService.getAdminClient();
+    if (!adminClient || !/^\d{6}$/.test(otp)) return null;
+
+    const tokenHash = CryptoService.hashToken(`otp:${normalizedEmail}:${otp}`);
+    const nowIso = new Date().toISOString();
+
+    const { data, error } = await adminClient
+      .from('email_verification_tokens')
+      .select('id, userId, expiresAt, usedAt')
+      .eq('tokenHash', tokenHash)
+      .is('usedAt', null)
+      .gt('expiresAt', nowIso)
+      .order('createdAt', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data) {
+      return null;
+    }
+
+    await adminClient
+      .from('email_verification_tokens')
+      .update({ usedAt: nowIso })
+      .eq('id', data.id);
+
+    return data.userId;
+  }
+
+  /**
+   * Register a real user account in Supabase Auth + public.users and deliver a real 6-digit OTP email.
    * - If Custom SMTP is configured in backend/.env, uses Supabase admin.generateLink({ type: 'signup' })
    *   and sends the real Supabase 8-digit OTP & link via Nodemailer (bypassing Supabase's restricted default mailer).
    * - Otherwise uses Supabase's native signUp() mailer, and in development gracefully falls back to
@@ -128,7 +197,7 @@ export class AuthService {
     let emailSent = false;
     let emailProvider = 'supabase-auth';
     let emailDeliveryWarning: string | undefined;
-    let otpLength = 8;
+    let otpLength = 6;
 
     const provisionViaAdminLink = async (fallbackReason?: string) => {
       let linkData: any = null;
@@ -193,12 +262,19 @@ export class AuthService {
         );
       }
 
-      createdAuthUser = linkData.user;
-      const realOtp = linkData.properties?.email_otp || '';
+      const authUser: SupabaseAuthUser = linkData.user;
+      createdAuthUser = authUser;
       const actionLink = linkData.properties?.action_link;
-      if (realOtp.length >= 6) {
-        otpLength = realOtp.length;
-      }
+
+      // Ensure public.users row exists before storing the hashed 6-digit OTP token
+      await SupabaseService.syncProfileToPublicUsers(authUser, {
+        fullName: trimmedName,
+        role: UserRole.USER,
+        status: UserStatus.PENDING_VERIFICATION
+      });
+
+      const realOtp = await this.issueSixDigitOtp(authUser.id, normalizedEmail);
+      otpLength = 6;
 
       if (EmailService.isSmtpConfigured()) {
         const sendResult = await EmailService.sendSupabaseOtpEmail({
@@ -363,12 +439,14 @@ export class AuthService {
         throw mapSupabaseAuthError(linkErr, 'Could not generate a new verification OTP for this email.');
       }
 
-      const realOtp = linkData.properties?.email_otp || '';
       const actionLink = linkData.properties?.action_link;
       const fullName =
         (linkData.user.user_metadata?.full_name as string) ||
         (linkData.user.user_metadata?.fullName as string) ||
         normalizedEmail.split('@')[0];
+
+      await SupabaseService.syncProfileToPublicUsers(linkData.user, { fullName });
+      const realOtp = await this.issueSixDigitOtp(linkData.user.id, normalizedEmail);
 
       if (EmailService.isSmtpConfigured()) {
         const smtpResult = await EmailService.sendSupabaseOtpEmail({
@@ -643,35 +721,63 @@ export class AuthService {
       const normalizedEmail = CryptoService.normalizeEmail(input.email);
       const cleanToken = input.token.replace(/\s+/g, '');
 
-      // Try 'signup', then 'email', then 'magiclink' OTP types so initial & resent OTPs always verify cleanly
-      const otpTypes: Array<'signup' | 'email' | 'magiclink'> =
-        input.type === 'email'
-          ? ['email', 'signup', 'magiclink']
-          : input.type === 'magiclink'
-          ? ['magiclink', 'email', 'signup']
-          : ['signup', 'email', 'magiclink'];
-
-      let otpResult: { data: any; error: any } = { data: null, error: null };
-      for (const otpType of otpTypes) {
-        otpResult = await publicClient.auth.verifyOtp({
-          email: normalizedEmail,
-          token: cleanToken,
-          type: otpType
-        });
-        if (!otpResult.error && otpResult.data?.user) {
-          break;
-        }
-      }
-
-      if (otpResult.error || !otpResult.data?.user) {
-        throw mapSupabaseAuthError(
-          otpResult.error,
-          'Invalid or expired OTP code. Please check your email or request a new code.'
+      // 1. Check our cryptographically hashed 6-digit OTP in public.email_verification_tokens first
+      const matchedUserId = await this.consumeSixDigitOtp(normalizedEmail, cleanToken);
+      if (matchedUserId) {
+        const { data: confirmedData, error: confirmErr } = await adminClient.auth.admin.updateUserById(
+          matchedUserId,
+          { email_confirm: true }
         );
+        if (confirmErr || !confirmedData?.user) {
+          throw mapSupabaseAuthError(confirmErr, 'Failed to confirm account email. Please try again.');
+        }
+        supabaseUser = confirmedData.user;
+
+        // Issue a real Supabase Auth session (JWT access + refresh token) for seamless auto-login
+        const { data: sessionLink } = await adminClient.auth.admin.generateLink({
+          type: 'magiclink',
+          email: normalizedEmail
+        });
+        const hashedToken = sessionLink?.properties?.hashed_token;
+        if (hashedToken) {
+          const { data: sessionRes } = await publicClient.auth.verifyOtp({
+            token_hash: hashedToken,
+            type: 'magiclink'
+          });
+          accessToken = sessionRes?.session?.access_token;
+          refreshToken = sessionRes?.session?.refresh_token;
+        }
+      } else {
+        // 2. Fallback: verify native Supabase OTP types ('signup', 'email', 'magiclink')
+        const otpTypes: Array<'signup' | 'email' | 'magiclink'> =
+          input.type === 'email'
+            ? ['email', 'signup', 'magiclink']
+            : input.type === 'magiclink'
+            ? ['magiclink', 'email', 'signup']
+            : ['signup', 'email', 'magiclink'];
+
+        let otpResult: { data: any; error: any } = { data: null, error: null };
+        for (const otpType of otpTypes) {
+          otpResult = await publicClient.auth.verifyOtp({
+            email: normalizedEmail,
+            token: cleanToken,
+            type: otpType
+          });
+          if (!otpResult.error && otpResult.data?.user) {
+            break;
+          }
+        }
+
+        if (otpResult.error || !otpResult.data?.user) {
+          throw mapSupabaseAuthError(
+            otpResult.error,
+            'Invalid or expired OTP code. Please check your email or request a new code.'
+          );
+        }
+        supabaseUser = otpResult.data.user;
+        accessToken = otpResult.data.session?.access_token;
+        refreshToken = otpResult.data.session?.refresh_token;
       }
-      supabaseUser = otpResult.data.user;
-      accessToken = otpResult.data.session?.access_token;
-      refreshToken = otpResult.data.session?.refresh_token;
     } else if (input.token) {
       const { data, error } = await publicClient.auth.verifyOtp({
         token_hash: input.token,
