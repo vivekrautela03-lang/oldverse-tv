@@ -36,6 +36,14 @@ interface ShowItem {
   episodesCount?: number;
   isOriginal?: boolean;
   videoUrl?: string;
+  episodes?: Array<{
+    id: string;
+    episodeNumber: number;
+    title: string;
+    duration: string;
+    thumbnail: string;
+    videoUrl: string;
+  }>;
 }
 
 interface HeroSlideItem extends ShowItem {
@@ -774,17 +782,32 @@ export default function HomePage() {
   // Cinema modal actions & episode labels
   const [cinemaEpisodeLabel, setCinemaEpisodeLabel] = useState<string>('S1:E1');
 
-  const openCinemaModal = (show: ShowItem, episodeLabel: string = 'S1:E1', customVideoUrl?: string) => {
-    const chosenVideoUrl = customVideoUrl || show.videoUrl || AJNABEE_VIDEO_URL;
+  const openCinemaModal = (show: ShowItem, episodeLabel?: string, customVideoUrl?: string) => {
+    // Pause background hero trailer so audio never overlaps
+    if (heroVideoRef.current && !heroVideoRef.current.paused) {
+      heroVideoRef.current.pause();
+    }
+
+    const catalogMatch = allCatalogShows.find((s) => s.id === show.id.replace(/^(cw-|top-|trend-)/, ''));
+    const mergedShow: ShowItem = {
+      ...(catalogMatch || {}),
+      ...show,
+      episodes: show.episodes || catalogMatch?.episodes
+    };
+
+    const firstEp = mergedShow.episodes?.[0];
+    const chosenVideoUrl = customVideoUrl || mergedShow.videoUrl || firstEp?.videoUrl || AJNABEE_VIDEO_URL;
+    const resolvedLabel = episodeLabel || firstEp?.title || 'S1:E1';
+
     setCinemaInitialTime(0);
     setCinemaShow({
-      ...show,
+      ...mergedShow,
       videoUrl: chosenVideoUrl
     });
-    setCinemaEpisodeLabel(episodeLabel);
+    setCinemaEpisodeLabel(resolvedLabel);
 
     // Fetch saved progress in background without blocking player launch
-    playbackApi.getProgress(show.id).then((saved) => {
+    playbackApi.getProgress(mergedShow.id).then((saved) => {
       if (saved && saved.currentTime > 0) {
         setCinemaInitialTime(saved.currentTime);
       }
@@ -794,6 +817,9 @@ export default function HomePage() {
   const closeCinemaModal = () => {
     setCinemaShow(null);
     setCinemaInitialTime(0);
+    if (heroVideoRef.current && activeTab === 'home') {
+      heroVideoRef.current.play().catch(() => {});
+    }
   };
 
   const toggleMyList = (id: string, e?: React.MouseEvent) => {
@@ -2261,6 +2287,14 @@ export default function HomePage() {
           episodeTitle={cinemaEpisodeLabel}
           poster={cinemaShow.backdrop}
           initialTime={cinemaInitialTime}
+          episodes={cinemaShow.episodes || []}
+          onSelectEpisode={(ep) => {
+            setCinemaInitialTime(0);
+            setCinemaEpisodeLabel(ep.title);
+            setCinemaShow((prev) =>
+              prev ? { ...prev, videoUrl: ep.videoUrl || prev.videoUrl } : prev
+            );
+          }}
           autoPlay={true}
           onClose={closeCinemaModal}
           onProgressSave={(time, dur, pct) => {

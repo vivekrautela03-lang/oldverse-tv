@@ -2,12 +2,22 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Hls from 'hls.js';
+import './PrimeVideoPlayer.css';
 
 export interface SubtitleTrack {
   label: string;
   src: string;
   srcLang: string;
   default?: boolean;
+}
+
+export interface PlayerEpisodeItem {
+  id: string;
+  episodeNumber: number;
+  title: string;
+  duration: string;
+  thumbnail: string;
+  videoUrl: string;
 }
 
 export interface QualityLevelItem {
@@ -19,74 +29,28 @@ export interface QualityLevelItem {
 }
 
 export const QUALITY_LEVELS: QualityLevelItem[] = [
-  {
-    id: 'auto',
-    title: 'Auto (Recommended)',
-    badge: 'SMART',
-    description: 'Dynamic adaptation based on connection speed',
-    bitrateEstimate: 'Adaptive'
-  },
-  {
-    id: '1080p',
-    title: '1080p Full HD',
-    badge: '1080p',
-    description: '1920x1080 • Crystal clear master render (6.0 Mbps)',
-    bitrateEstimate: '6.0 Mbps'
-  },
-  {
-    id: '720p',
-    title: '720p HD',
-    badge: '720p',
-    description: '1280x720 • Balanced crisp video & data saving (2.5 Mbps)',
-    bitrateEstimate: '2.5 Mbps'
-  },
-  {
-    id: '480p',
-    title: '480p SD',
-    badge: '480p',
-    description: '854x480 • Standard definition, smooth on slower networks',
-    bitrateEstimate: '1.0 Mbps'
-  },
-  {
-    id: '360p',
-    title: '360p Data Saver',
-    badge: '360p',
-    description: '640x360 • Minimum mobile data consumption (500 Kbps)',
-    bitrateEstimate: '500 Kbps'
-  }
+  { id: 'auto', title: 'Auto', badge: 'AUTO', description: 'Adapts to your connection', bitrateEstimate: 'Adaptive' },
+  { id: '1080p', title: '1080p HD', badge: '1080p', description: 'Full HD clarity', bitrateEstimate: '6 Mbps' },
+  { id: '720p', title: '720p HD', badge: '720p', description: 'Balanced quality & data', bitrateEstimate: '2.5 Mbps' },
+  { id: '480p', title: '480p SD', badge: '480p', description: 'Smooth on mobile data', bitrateEstimate: '1 Mbps' },
+  { id: '360p', title: '360p Saver', badge: '360p', description: 'Low data usage', bitrateEstimate: '500 Kbps' }
 ];
 
 function getQualityStreamUrl(originalSrc: string, qualityId: string): string {
   if (!originalSrc || qualityId === 'auto') return originalSrc;
-
-  // Cloudinary URL transformation pattern: /video/upload/(transformation/)?(v\d+/)?(filename)
   if (originalSrc.includes('res.cloudinary.com') && originalSrc.includes('/video/upload/')) {
     const parts = originalSrc.split('/video/upload/');
     if (parts.length === 2) {
-      const afterUpload = parts[1];
-      const cleaned = afterUpload.replace(/^(?:[a-z0-9_:,]+\/)+(v\d+\/)/i, '$1');
-
+      const cleaned = parts[1].replace(/^(?:[a-z0-9_:,]+\/)+(v\d+\/)/i, '$1');
       let transform = '';
-      switch (qualityId) {
-        case '1080p':
-          transform = 'w_1920,h_1080,c_limit,q_auto:best/';
-          break;
-        case '720p':
-          transform = 'w_1280,h_720,c_limit,q_auto:good/';
-          break;
-        case '480p':
-          transform = 'w_854,h_480,c_limit,q_auto:eco/';
-          break;
-        case '360p':
-          transform = 'w_640,h_360,c_limit,q_auto:low/';
-          break;
-        default:
-          return originalSrc;
-      }
+      if (qualityId === '1080p') transform = 'w_1920,h_1080,c_limit,q_auto:best/';
+      else if (qualityId === '720p') transform = 'w_1280,h_720,c_limit,q_auto:good/';
+      else if (qualityId === '480p') transform = 'w_854,h_480,c_limit,q_auto:eco/';
+      else if (qualityId === '360p') transform = 'w_640,h_360,c_limit,q_auto:low/';
+      else return originalSrc;
       return `${parts[0]}/video/upload/${transform}${cleaned}`;
     }
   }
-
   return originalSrc;
 }
 
@@ -98,6 +62,8 @@ export interface OTVVideoPlayerProps {
   poster?: string;
   initialTime?: number;
   subtitles?: SubtitleTrack[];
+  episodes?: PlayerEpisodeItem[];
+  onSelectEpisode?: (episode: PlayerEpisodeItem) => void;
   autoPlay?: boolean;
   onClose?: () => void;
   onTimeUpdate?: (currentTime: number, duration: number) => void;
@@ -105,6 +71,17 @@ export interface OTVVideoPlayerProps {
 }
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
   src,
@@ -114,6 +91,8 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
   poster,
   initialTime = 0,
   subtitles = [],
+  episodes = [],
+  onSelectEpisode,
   autoPlay = true,
   onClose,
   onTimeUpdate,
@@ -123,125 +102,166 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
 
-  // Store latest callbacks in refs so they never trigger re-renders or re-init
   const onTimeUpdateRef = useRef(onTimeUpdate);
   onTimeUpdateRef.current = onTimeUpdate;
-
   const onProgressSaveRef = useRef(onProgressSave);
   onProgressSaveRef.current = onProgressSave;
-
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   const initialTimeAppliedRef = useRef(false);
+  const lastTapLeftRef = useRef<number>(0);
+  const lastTapRightRef = useRef<number>(0);
 
   // Playback state
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [currentTime, setCurrentTime] = useState<number>(0);
-  const [duration, setDuration] = useState<number>(0);
-  const [bufferedPercent, setBufferedPercent] = useState<number>(0);
-  const [volume, setVolume] = useState<number>(1);
-  const [isMuted, setIsMuted] = useState<boolean>(false);
-  const [playbackRate, setPlaybackRate] = useState<number>(1);
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [hasError, setHasError] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [bufferedPercent, setBufferedPercent] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [isMuted, setIsMuted] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  // Menus
-  const [showSpeedMenu, setShowSpeedMenu] = useState<boolean>(false);
-  const [showSubtitlesMenu, setShowSubtitlesMenu] = useState<boolean>(false);
-  const [showQualityMenu, setShowQualityMenu] = useState<boolean>(false);
+  // Prime Video OTT Features
+  const [isLocked, setIsLocked] = useState(false);
+  const [showUnlockHint, setShowUnlockHint] = useState(false);
+  const [fitMode, setFitMode] = useState<'contain' | 'cover'>('contain');
+  const [activeDrawer, setActiveDrawer] = useState<'none' | 'settings' | 'episodes'>('none');
+  const [activeQuality, setActiveQuality] = useState('auto');
+  const [activeSubtitle, setActiveSubtitle] = useState('Off');
+  const [activeAudio, setActiveAudio] = useState('Original');
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [seekRipple, setSeekRipple] = useState<{ side: 'left' | 'right'; key: number } | null>(null);
+  const [skipIntroDismissed, setSkipIntroDismissed] = useState(false);
+  const [upNextDismissed, setUpNextDismissed] = useState(false);
 
-  // Subtitles & Quality options
-  const [availableSubtitles, setAvailableSubtitles] = useState<string[]>(['Off']);
-  const [activeSubtitle, setActiveSubtitle] = useState<string>('Off');
-  const [availableQualities, setAvailableQualities] = useState<string[]>([]);
-  const [activeQuality, setActiveQuality] = useState<string>('auto');
-  const [qualityToast, setQualityToast] = useState<string | null>(null);
-  const qualityToastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // Controls visibility
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Controls visibility timer
-  const [controlsVisible, setControlsVisible] = useState<boolean>(true);
-  const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Scrubber hover state
+  // Scrubber hover
   const [hoverTime, setHoverTime] = useState<number | null>(null);
-  const [hoverPosition, setHoverPosition] = useState<number>(0);
+  const [hoverPercent, setHoverPercent] = useState(0);
 
-  // Determine media mime type
   const isHls = Boolean(type === 'application/x-mpegURL' || src.includes('.m3u8'));
 
-  // Auto-hide controls after 3.5s of inactivity
-  const showControlsTemporarily = useCallback(() => {
-    setControlsVisible(true);
-    if (controlsTimeoutRef.current) {
-      clearTimeout(controlsTimeoutRef.current);
-    }
-    controlsTimeoutRef.current = setTimeout(() => {
-      if (videoRef.current && !videoRef.current.paused) {
-        setControlsVisible(false);
-        setShowSpeedMenu(false);
-        setShowSubtitlesMenu(false);
-        setShowQualityMenu(false);
-      }
-    }, 3500);
+  // Determine next episode if available
+  const currentEpisodeIndex = episodes.findIndex(
+    (ep) => ep.title === episodeTitle || ep.videoUrl === src
+  );
+  const nextEpisode =
+    episodes.length > 1 && currentEpisodeIndex >= 0 && currentEpisodeIndex < episodes.length - 1
+      ? episodes[currentEpisodeIndex + 1]
+      : null;
+
+  const showToast = useCallback((msg: string) => {
+    setToastMsg(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), 2400);
   }, []);
 
-  // Format seconds to HH:MM:SS or MM:SS
-  const formatTime = (seconds: number): string => {
-    if (isNaN(seconds) || seconds < 0) return '00:00';
-    const hrs = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    const secs = Math.floor(seconds % 60);
-    if (hrs > 0) {
-      return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  const revealControls = useCallback(() => {
+    if (isLocked) {
+      setShowUnlockHint(true);
+      if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+      unlockTimerRef.current = setTimeout(() => setShowUnlockHint(false), 2600);
+      return;
     }
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+    setControlsVisible(true);
+    if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
+    controlsTimerRef.current = setTimeout(() => {
+      if (videoRef.current && !videoRef.current.paused) {
+        setControlsVisible(false);
+      }
+    }, 3200);
+  }, [isLocked]);
 
-  // Initialize Video element with Hls.js or direct HTML5
+  // Lock background page scroll + request true fullscreen on open (just like Prime Video)
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const el = containerRef.current as (HTMLDivElement & {
+      webkitRequestFullscreen?: () => Promise<void>;
+    }) | null;
+
+    if (el && !document.fullscreenElement) {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        Promise.resolve(req.call(el))
+          .then(() => {
+            const orientation = screen.orientation as ScreenOrientation & {
+              lock?: (mode: string) => Promise<void>;
+            };
+            if (orientation?.lock && window.innerWidth <= 900) {
+              orientation.lock('landscape').catch(() => {});
+            }
+          })
+          .catch(() => {
+            // Browser blocked auto-fullscreen without direct gesture — still 100vw x 100dvh full screen!
+          });
+      }
+    }
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      try {
+        const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+        orientation?.unlock?.();
+      } catch {
+        // Safe fallback
+      }
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, []);
+
+  // Initialize video / HLS source
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
     setHasError(false);
     setIsLoading(true);
+    setSkipIntroDismissed(false);
+    setUpNextDismissed(false);
     initialTimeAppliedRef.current = false;
 
-    // Reset previous Hls instance if any
     if (hlsRef.current) {
       hlsRef.current.destroy();
       hlsRef.current = null;
     }
 
-    if (isHls && Hls.isSupported()) {
-      const hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: true,
-        backBufferLength: 90
-      });
-      hlsRef.current = hls;
+    // Read saved playback preference if set in Account
+    const savedQuality =
+      typeof window !== 'undefined' ? localStorage.getItem('oldverse_playback_quality') : null;
+    const initialSrc =
+      savedQuality && ['1080p', '720p', '480p', '360p'].includes(savedQuality)
+        ? getQualityStreamUrl(src, savedQuality)
+        : src;
+    if (savedQuality && ['auto', '1080p', '720p', '480p', '360p'].includes(savedQuality)) {
+      setActiveQuality(savedQuality);
+    }
 
+    if (isHls && Hls.isSupported()) {
+      const hls = new Hls({ enableWorker: true, lowLatencyMode: true, backBufferLength: 90 });
+      hlsRef.current = hls;
       hls.loadSource(src);
       hls.attachMedia(video);
 
-      hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
         setIsLoading(false);
-        if (data.levels && data.levels.length > 1) {
-          const qualities = ['Auto'];
-          data.levels.forEach((lvl) => {
-            const label = lvl.height ? `${lvl.height}p` : `${Math.round(lvl.bitrate / 1000)}k`;
-            if (!qualities.includes(label)) qualities.push(label);
-          });
-          setAvailableQualities(qualities);
-        }
-
         if (initialTime > 0 && !initialTimeAppliedRef.current) {
           video.currentTime = initialTime;
           initialTimeAppliedRef.current = true;
         }
-
         if (autoPlay) {
           video.play().catch(() => {
             video.muted = true;
@@ -251,28 +271,19 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
         }
       });
 
-      hls.on(Hls.Events.ERROR, (_event, data) => {
+      hls.on(Hls.Events.ERROR, (_e, data) => {
         if (data.fatal) {
-          switch (data.type) {
-            case Hls.ErrorTypes.NETWORK_ERROR:
-              hls.startLoad();
-              break;
-            case Hls.ErrorTypes.MEDIA_ERROR:
-              hls.recoverMediaError();
-              break;
-            default:
-              setHasError(true);
-              setErrorMessage('Adaptive HLS stream playback failed.');
-              setIsLoading(false);
-              hls.destroy();
-              break;
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+          else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+          else {
+            setHasError(true);
+            setErrorMessage('Could not load video stream.');
+            setIsLoading(false);
           }
         }
       });
     } else {
-      // Direct MP4 or Safari native HLS
-      video.src = src;
-
+      video.src = initialSrc;
       const onCanPlay = () => {
         setIsLoading(false);
         if (initialTime > 0 && !initialTimeAppliedRef.current) {
@@ -287,16 +298,8 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
           });
         }
       };
-
       video.addEventListener('canplay', onCanPlay, { once: true });
     }
-
-    // Populate Subtitles
-    const subs = ['Off'];
-    if (subtitles.length > 0) {
-      subtitles.forEach((s) => subs.push(s.label));
-    }
-    setAvailableSubtitles(subs);
 
     return () => {
       if (hlsRef.current) {
@@ -306,7 +309,7 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
     };
   }, [src, isHls, autoPlay]);
 
-  // Handle external initialTime changes (e.g. async resume progress fetch) without restarting player
+  // Apply async resume timestamp if fetched after mount
   useEffect(() => {
     if (initialTime > 0 && !initialTimeAppliedRef.current && videoRef.current) {
       videoRef.current.currentTime = initialTime;
@@ -314,36 +317,27 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
     }
   }, [initialTime]);
 
-  // Attach Video Event Listeners
+  // Video & keyboard listeners
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
 
-    let lastSavedTime = 0;
+    let lastSaved = 0;
 
     const handleTimeUpdate = () => {
       const cur = video.currentTime || 0;
       const dur = video.duration || 0;
       setCurrentTime(cur);
       setDuration(dur);
+      onTimeUpdateRef.current?.(cur, dur);
 
-      if (onTimeUpdateRef.current) {
-        onTimeUpdateRef.current(cur, dur);
+      if (video.buffered?.length > 0 && dur > 0) {
+        setBufferedPercent(Math.min(100, Math.round((video.buffered.end(video.buffered.length - 1) / dur) * 100)));
       }
 
-      // Buffer progress
-      if (video.buffered && video.buffered.length > 0 && dur > 0) {
-        const bufferedEnd = video.buffered.end(video.buffered.length - 1);
-        setBufferedPercent(Math.min(100, Math.round((bufferedEnd / dur) * 100)));
-      }
-
-      // Auto-save progress every 4s
-      if (dur > 0 && Math.abs(cur - lastSavedTime) >= 4) {
-        lastSavedTime = cur;
-        const percent = Math.min(100, Math.round((cur / dur) * 100));
-        if (onProgressSaveRef.current) {
-          onProgressSaveRef.current(cur, dur, percent);
-        }
+      if (dur > 0 && Math.abs(cur - lastSaved) >= 4) {
+        lastSaved = cur;
+        onProgressSaveRef.current?.(cur, dur, Math.min(100, Math.round((cur / dur) * 100)));
       }
     };
 
@@ -351,35 +345,29 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
       setIsPlaying(true);
       setIsLoading(false);
     };
-
     const handlePause = () => {
       setIsPlaying(false);
-      const cur = video.currentTime || 0;
+      setControlsVisible(true);
       const dur = video.duration || 0;
-      if (dur > 0 && onProgressSaveRef.current) {
-        onProgressSaveRef.current(cur, dur, Math.min(100, Math.round((cur / dur) * 100)));
+      if (dur > 0) {
+        onProgressSaveRef.current?.(video.currentTime || 0, dur, Math.min(100, Math.round(((video.currentTime || 0) / dur) * 100)));
       }
     };
-
     const handleWaiting = () => setIsLoading(true);
     const handlePlaying = () => {
       setIsLoading(false);
       setIsPlaying(true);
     };
-
     const handleEnded = () => {
       setIsPlaying(false);
+      setControlsVisible(true);
       const dur = video.duration || 0;
-      if (onProgressSaveRef.current) {
-        onProgressSaveRef.current(dur, dur, 100);
-      }
+      if (dur > 0) onProgressSaveRef.current?.(dur, dur, 100);
     };
-
     const handleError = () => {
       setIsLoading(false);
       setHasError(true);
-      const err = video.error;
-      setErrorMessage(err ? err.message || 'Error code: ' + err.code : 'Video playback error.');
+      setErrorMessage(video.error?.message || 'Unable to load video stream.');
     };
 
     video.addEventListener('timeupdate', handleTimeUpdate);
@@ -390,16 +378,12 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
     video.addEventListener('ended', handleEnded);
     video.addEventListener('error', handleError);
 
-    // Fullscreen change listener
-    const onFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
-    document.addEventListener('fullscreenchange', onFullscreenChange);
+    const handleFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', handleFsChange);
 
-    // Keyboard shortcuts
     const handleKeyDown = (e: KeyboardEvent) => {
-      showControlsTemporarily();
-
+      if (isLocked) return;
+      revealControls();
       if (e.key === ' ' || e.key === 'k') {
         e.preventDefault();
         if (video.paused) video.play().catch(() => {});
@@ -407,25 +391,22 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
       } else if (e.key === 'ArrowLeft' || e.key === 'j') {
         e.preventDefault();
         video.currentTime = Math.max(0, video.currentTime - 10);
+        setSeekRipple({ side: 'left', key: Date.now() });
       } else if (e.key === 'ArrowRight' || e.key === 'l') {
         e.preventDefault();
         video.currentTime = Math.min(video.duration || 0, video.currentTime + 10);
+        setSeekRipple({ side: 'right', key: Date.now() });
       } else if (e.key === 'm') {
         e.preventDefault();
         video.muted = !video.muted;
         setIsMuted(video.muted);
       } else if (e.key === 'f') {
         e.preventDefault();
-        if (!containerRef.current) return;
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => {});
-        } else {
-          containerRef.current.requestFullscreen().catch(() => {});
-        }
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else containerRef.current?.requestFullscreen().catch(() => {});
       } else if (e.key === 'Escape') {
-        if (!document.fullscreenElement && onCloseRef.current) {
-          onCloseRef.current();
-        }
+        if (activeDrawer !== 'none') setActiveDrawer('none');
+        else if (!document.fullscreenElement) onCloseRef.current?.();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -438,52 +419,88 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
       video.removeEventListener('playing', handlePlaying);
       video.removeEventListener('ended', handleEnded);
       video.removeEventListener('error', handleError);
+      document.removeEventListener('fullscreenchange', handleFsChange);
       window.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+      if (controlsTimerRef.current) clearTimeout(controlsTimerRef.current);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
     };
-  }, [showControlsTemporarily]);
+  }, [isLocked, activeDrawer, revealControls]);
 
-  // Controls Handlers
+  // Actions
+  const handleExitPlayer = () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    onClose?.();
+  };
+
   const togglePlay = () => {
     const video = videoRef.current;
     if (!video) return;
-    showControlsTemporarily();
-    if (video.paused) {
-      video.play().catch(() => {});
+    revealControls();
+    if (video.paused) video.play().catch(() => {});
+    else video.pause();
+  };
+
+  const skipBy = (delta: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+    revealControls();
+    video.currentTime = Math.max(0, Math.min(video.duration || 0, (video.currentTime || 0) + delta));
+    setSeekRipple({ side: delta < 0 ? 'left' : 'right', key: Date.now() });
+  };
+
+  const handleZoneClick = (zone: 'left' | 'center' | 'right') => {
+    if (isLocked) {
+      revealControls();
+      return;
+    }
+
+    const now = Date.now();
+    if (zone === 'left') {
+      if (now - lastTapLeftRef.current < 320) {
+        skipBy(-10);
+        lastTapLeftRef.current = 0;
+        return;
+      }
+      lastTapLeftRef.current = now;
+    } else if (zone === 'right') {
+      if (now - lastTapRightRef.current < 320) {
+        skipBy(10);
+        lastTapRightRef.current = 0;
+        return;
+      }
+      lastTapRightRef.current = now;
+    }
+
+    // Toggle HUD visibility cleanly (Prime Video style)
+    if (controlsVisible) {
+      if (isPlaying) setControlsVisible(false);
     } else {
-      video.pause();
+      revealControls();
     }
   };
 
-  const skipSeconds = (seconds: number) => {
+  const seekFromClientX = (clientX: number, rect: DOMRect) => {
     const video = videoRef.current;
-    if (!video) return;
-    showControlsTemporarily();
-    const cur = video.currentTime || 0;
-    const dur = video.duration || 0;
-    video.currentTime = Math.max(0, Math.min(dur, cur + seconds));
-  };
-
-  const handleSeek = (e: React.MouseEvent<HTMLDivElement>) => {
-    const video = videoRef.current;
-    if (!video) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const target = pos * duration;
+    if (!video || !duration) return;
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const target = ratio * duration;
     video.currentTime = target;
     setCurrentTime(target);
   };
 
-  const handleSeekMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    setHoverPosition(pos * 100);
-    setHoverTime(pos * duration);
-  };
-
-  const handleSeekMouseLeave = () => {
-    setHoverTime(null);
+  const toggleMute = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const next = !isMuted;
+    video.muted = next;
+    setIsMuted(next);
+    if (!next && volume === 0) {
+      setVolume(0.7);
+      video.volume = 0.7;
+    }
   };
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -496,142 +513,111 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
     }
   };
 
-  const toggleMute = () => {
+  const toggleFullscreen = () => {
+    const el = containerRef.current as (HTMLDivElement & {
+      webkitRequestFullscreen?: () => Promise<void>;
+    }) | null;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) Promise.resolve(req.call(el)).catch(() => {});
+    }
+  };
+
+  const togglePiP = async () => {
+    const video = videoRef.current as (HTMLVideoElement & {
+      requestPictureInPicture?: () => Promise<void>;
+    }) | null;
+    if (!video?.requestPictureInPicture) {
+      showToast('Picture-in-Picture not supported on this browser');
+      return;
+    }
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else {
+        await video.requestPictureInPicture();
+      }
+    } catch {
+      showToast('Could not start Picture-in-Picture');
+    }
+  };
+
+  const handleSelectQuality = (qualityId: string) => {
+    setActiveQuality(qualityId);
+    const opt = QUALITY_LEVELS.find((q) => q.id === qualityId);
+    showToast(`Quality: ${opt?.title || qualityId}`);
+
     const video = videoRef.current;
     if (!video) return;
-    const nextMuted = !isMuted;
-    setIsMuted(nextMuted);
-    video.muted = nextMuted;
-    if (!nextMuted && volume === 0) {
-      setVolume(0.5);
-      video.volume = 0.5;
+
+    if (isHls && hlsRef.current?.levels?.length) {
+      if (qualityId === 'auto') {
+        hlsRef.current.currentLevel = -1;
+      } else {
+        const targetH = parseInt(qualityId.replace('p', ''), 10);
+        const idx = hlsRef.current.levels.findIndex((l) => l.height === targetH);
+        hlsRef.current.currentLevel = idx !== -1 ? idx : -1;
+      }
+    } else {
+      const nextUrl = getQualityStreamUrl(src, qualityId);
+      if (nextUrl && video.src !== nextUrl) {
+        const savedTime = video.currentTime;
+        const wasPlaying = !video.paused;
+        video.src = nextUrl;
+        video.currentTime = savedTime;
+        if (wasPlaying) video.play().catch(() => {});
+      }
     }
   };
 
-  const setSpeed = (rate: number) => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = rate;
-      setPlaybackRate(rate);
-    }
-    setShowSpeedMenu(false);
+  const handleSelectSpeed = (rate: number) => {
+    setPlaybackRate(rate);
+    if (videoRef.current) videoRef.current.playbackRate = rate;
+    showToast(`Speed: ${rate}x`);
   };
 
-  const selectSubtitle = (label: string) => {
+  const handleSelectSubtitle = (label: string) => {
     setActiveSubtitle(label);
     if (videoRef.current) {
       const tracks = videoRef.current.textTracks;
       for (let i = 0; i < tracks.length; i++) {
-        const track = tracks[i];
-        if (label === 'Off') {
-          track.mode = 'disabled';
-        } else {
-          track.mode = (track.label === label || track.language === label) ? 'showing' : 'disabled';
-        }
+        tracks[i].mode = label !== 'Off' && tracks[i].label === label ? 'showing' : 'disabled';
       }
     }
-    setShowSubtitlesMenu(false);
+    showToast(`Subtitles: ${label}`);
   };
 
-  const selectQuality = (qualityId: string) => {
-    setActiveQuality(qualityId);
-    try {
-      localStorage.setItem('otv_stream_quality', qualityId);
-    } catch {}
+  const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const remainingTime = Math.max(0, duration - currentTime);
+  const showSkipIntro = !isLocked && !skipIntroDismissed && duration > 45 && currentTime >= 5 && currentTime <= 32;
+  const showUpNext = !isLocked && !upNextDismissed && nextEpisode && duration > 30 && remainingTime <= 14;
 
-    const selectedOption = QUALITY_LEVELS.find((q) => q.id === qualityId);
-    const label = selectedOption ? selectedOption.title : qualityId;
-    setQualityToast(`Stream Quality: ${label}`);
-    if (qualityToastTimeoutRef.current) clearTimeout(qualityToastTimeoutRef.current);
-    qualityToastTimeoutRef.current = setTimeout(() => setQualityToast(null), 3000);
-
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (isHls && hlsRef.current && hlsRef.current.levels && hlsRef.current.levels.length > 0) {
-      if (qualityId === 'auto') {
-        hlsRef.current.currentLevel = -1; // Auto adaptive bitrate
-      } else {
-        const targetHeight = parseInt(qualityId.replace('p', ''), 10);
-        const levelIdx = hlsRef.current.levels.findIndex((lvl) => lvl.height === targetHeight);
-        if (levelIdx !== -1) {
-          hlsRef.current.currentLevel = levelIdx;
-        } else {
-          // Closest level fallback
-          let closestIdx = 0;
-          let minDiff = Infinity;
-          hlsRef.current.levels.forEach((lvl, idx) => {
-            const diff = Math.abs((lvl.height || 0) - targetHeight);
-            if (diff < minDiff) {
-              minDiff = diff;
-              closestIdx = idx;
-            }
-          });
-          hlsRef.current.currentLevel = closestIdx;
-        }
-      }
-    } else {
-      // Direct MP4 or Cloudinary adaptive transformation
-      const targetSrc = getQualityStreamUrl(src, qualityId);
-      if (targetSrc && video.src !== targetSrc) {
-        const curTime = video.currentTime;
-        const wasPlaying = !video.paused;
-        video.src = targetSrc;
-        video.currentTime = curTime;
-        if (wasPlaying) {
-          video.play().catch(() => {});
-        }
-      }
-    }
-    setShowQualityMenu(false);
-  };
-
-  const toggleFullscreen = () => {
-    if (!containerRef.current) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    } else {
-      containerRef.current.requestFullscreen().catch(() => {});
-    }
-  };
-
-  const retryPlayback = () => {
-    setHasError(false);
-    setIsLoading(true);
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (isHls && Hls.isSupported() && hlsRef.current) {
-      hlsRef.current.loadSource(src);
-      hlsRef.current.attachMedia(video);
-    } else {
-      video.src = src;
-      video.load();
-      video.play().catch(() => {});
-    }
-  };
-
-  const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const subtitleOptions = ['Off', ...(subtitles.length > 0 ? subtitles.map((s) => s.label) : ['English', 'Hindi'])];
 
   return (
     <div
       ref={containerRef}
-      className={`otv-player-container ${controlsVisible ? 'controls-visible' : 'controls-hidden'}`}
-      onMouseMove={showControlsTemporarily}
-      onClick={showControlsTemporarily}
+      className={`pv-player-root ${!controlsVisible || isLocked ? 'hud-hidden' : ''} ${
+        !controlsVisible && isPlaying && !isLocked ? 'hide-cursor' : ''
+      }`}
+      onMouseMove={revealControls}
     >
-      {/* Native Video Element */}
-      <div className="otv-video-wrap">
+      {/* Fullscreen Video Stage */}
+      <div className="pv-video-stage">
         <video
           ref={videoRef}
-          className="otv-video-screen"
+          className="pv-video-el"
           poster={poster}
           playsInline
           crossOrigin="anonymous"
-          style={{ width: '100%', height: '100%', objectFit: 'contain', backgroundColor: '#000000' }}
+          style={{ objectFit: fitMode }}
         >
-          {subtitles.map((sub, i) => (
+          {subtitles.map((sub, idx) => (
             <track
-              key={i}
+              key={idx}
               kind="subtitles"
               label={sub.label}
               srcLang={sub.srcLang}
@@ -642,489 +628,576 @@ export const OTVVideoPlayer: React.FC<OTVVideoPlayerProps> = ({
         </video>
       </div>
 
-      {/* Screen Click Area for Play/Pause */}
-      <div
-        className="otv-screen-click-area"
-        onClick={togglePlay}
-        aria-label="Click video screen to Play or Pause"
-      />
-
-      {/* Big Center Play Button when Paused or awaiting gesture */}
-      {!isPlaying && !isLoading && !hasError && (
-        <button
-          type="button"
-          className="otv-center-play-button"
-          onClick={togglePlay}
-          aria-label="Play Video"
-        >
-          <div className="otv-center-play-icon">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor">
-              <polygon points="6 4 20 12 6 20 6 4" />
-            </svg>
-          </div>
-        </button>
-      )}
-
-      {/* Buffering Indicator */}
-      {isLoading && !hasError && (
-        <div className="otv-player-loading-spinner" aria-label="Loading video stream">
-          <div className="otv-spinner-circle" />
-          <span className="otv-spinner-text">Buffering Stream...</span>
-        </div>
-      )}
-
-      {/* Error State Banner */}
-      {hasError && (
-        <div className="otv-player-error-banner" role="alert">
-          <div className="otv-error-icon">⚠️</div>
-          <div className="otv-error-details">
-            <h3 className="otv-error-title">Playback Temporarily Unavailable</h3>
-            <p className="otv-error-desc">
-              {errorMessage || 'The stream could not be loaded or network connectivity was lost.'}
-            </p>
-          </div>
-          <div className="otv-error-actions">
-            <button type="button" className="otv-btn-retry" onClick={retryPlayback}>
-              Retry Playback
-            </button>
-            {onClose && (
-              <button type="button" className="otv-btn-cancel" onClick={onClose}>
-                Back to Browse
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Quality Changed Toast Notification */}
-      {qualityToast && (
+      {/* Interactive Gesture Zones (Double-Tap Left/Right to Seek ±10s, Tap to Toggle Controls) */}
+      <div className="pv-gesture-layer">
+        <div className="pv-gesture-zone" onClick={() => handleZoneClick('left')} />
         <div
-          style={{
-            position: 'absolute',
-            top: '84px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            backgroundColor: 'rgba(18, 18, 22, 0.95)',
-            border: '1px solid rgba(255, 255, 255, 0.2)',
-            backdropFilter: 'blur(16px)',
-            color: '#FFFFFF',
-            padding: '8px 20px',
-            borderRadius: '24px',
-            fontSize: '12px',
-            fontWeight: 700,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            boxShadow: '0 8px 30px rgba(0, 0, 0, 0.85)',
-            zIndex: 60,
-            pointerEvents: 'none'
-          }}
-        >
-          <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#FFFFFF' }} />
-          {qualityToast}
-        </div>
-      )}
-
-      {/* Overlay: Top Navigation Bar */}
-      <div className="otv-player-top-bar" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          className="otv-btn-back"
-          onClick={onClose}
-          aria-label="Back to Browse"
-          title="Back to Browse (Esc)"
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-            <line x1="19" y1="12" x2="5" y2="12" />
-            <polyline points="12 19 5 12 12 5" />
-          </svg>
-          <span className="otv-back-label">Back</span>
-        </button>
-
-        <div className="otv-title-wrap">
-          <h2 className="otv-player-title otv-cinematic-title">{title}</h2>
-          {episodeTitle && <span className="otv-player-subtitle otv-body-sm">&bull; {episodeTitle}</span>}
-        </div>
-
-        <div className="otv-top-right-badges">
-          <span
-            className="otv-badge-quality otv-badge"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.12)',
-              border: '1px solid rgba(255, 255, 255, 0.25)',
-              color: '#FFFFFF',
-              letterSpacing: '0.06em',
-              fontWeight: 800
-            }}
-          >
-            {activeQuality === 'auto' ? 'AUTO (1080p)' : activeQuality.toUpperCase()}
-          </span>
-          <button
-            type="button"
-            className="otv-btn-close-modal"
-            onClick={onClose}
-            aria-label="Close Player"
-          >
-            &times;
-          </button>
-        </div>
+          className="pv-gesture-zone"
+          onClick={() => handleZoneClick('center')}
+          onDoubleClick={() => !isLocked && toggleFullscreen()}
+        />
+        <div className="pv-gesture-zone" onClick={() => handleZoneClick('right')} />
       </div>
 
-      {/* Overlay: Bottom Controls Bar */}
-      <div className="otv-player-bottom-bar" onClick={(e) => e.stopPropagation()}>
-        {/* Interactive Scrubbing Timeline */}
-        <div
-          className="otv-scrubber-track"
-          onClick={handleSeek}
-          onMouseMove={handleSeekMouseMove}
-          onMouseLeave={handleSeekMouseLeave}
+      {/* Double-tap Seek Ripple */}
+      {seekRipple && (
+        <div key={seekRipple.key} className={`pv-seek-ripple ${seekRipple.side}`}>
+          {seekRipple.side === 'left' ? '« 10s' : '10s »'}
+        </div>
+      )}
+
+      {/* Top & Bottom Scrims */}
+      <div className="pv-hud-scrim-top" />
+      <div className="pv-hud-scrim-bottom" />
+
+      {/* Toast Feedback */}
+      {toastMsg && <div className="pv-toast">{toastMsg}</div>}
+
+      {/* Buffering Spinner */}
+      {isLoading && !hasError && (
+        <div className="pv-buffering" aria-label="Buffering">
+          <div className="pv-spinner" />
+        </div>
+      )}
+
+      {/* Locked Screen Unlock Pill */}
+      {isLocked && showUnlockHint && (
+        <button
+          type="button"
+          className="pv-unlock-pill"
+          onClick={(e) => {
+            e.stopPropagation();
+            setIsLocked(false);
+            setShowUnlockHint(false);
+            setControlsVisible(true);
+            showToast('Controls Unlocked');
+          }}
         >
-          {/* Hover Time Tooltip */}
-          {hoverTime !== null && (
-            <div
-              className="otv-hover-tooltip"
-              style={{ left: `${hoverPosition}%` }}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3">
+            <rect x="3" y="11" width="18" height="11" rx="2" />
+            <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+          </svg>
+          <span>Tap to Unlock Controls</span>
+        </button>
+      )}
+
+      {/* Top Prime Video Navigation Bar */}
+      <header className="pv-top-bar" onClick={(e) => e.stopPropagation()}>
+        <div className="pv-top-left">
+          <button
+            type="button"
+            className="pv-icon-circle"
+            onClick={handleExitPlayer}
+            aria-label="Exit Player"
+            title="Back (Esc)"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <line x1="19" y1="12" x2="5" y2="12" />
+              <polyline points="12 19 5 12 12 5" />
+            </svg>
+          </button>
+
+          <div className="pv-title-stack">
+            <h2 className="pv-title-main">{title}</h2>
+            {episodeTitle && <p className="pv-title-sub">{episodeTitle}</p>}
+          </div>
+        </div>
+
+        <div className="pv-top-right">
+          {/* Lock Screen Button */}
+          <button
+            type="button"
+            className="pv-pill-btn"
+            onClick={() => {
+              setIsLocked(true);
+              setControlsVisible(false);
+              setActiveDrawer('none');
+              setShowUnlockHint(true);
+              if (unlockTimerRef.current) clearTimeout(unlockTimerRef.current);
+              unlockTimerRef.current = setTimeout(() => setShowUnlockHint(false), 2200);
+            }}
+            title="Lock Screen"
+            aria-label="Lock Screen"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <rect x="3" y="11" width="18" height="11" rx="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span className="pv-hide-sm">Lock</span>
+          </button>
+
+          {/* Zoom Fill / Fit Toggle */}
+          <button
+            type="button"
+            className={`pv-pill-btn ${fitMode === 'cover' ? 'active' : ''}`}
+            onClick={() => {
+              const next = fitMode === 'contain' ? 'cover' : 'contain';
+              setFitMode(next);
+              showToast(next === 'cover' ? 'Zoomed to Fill Screen' : 'Original Aspect Ratio');
+            }}
+            title="Toggle Zoom Fill"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+            <span className="pv-hide-sm">{fitMode === 'cover' ? 'Fill' : 'Fit'}</span>
+          </button>
+
+          {/* Episodes Drawer Button */}
+          {episodes.length > 0 && (
+            <button
+              type="button"
+              className={`pv-pill-btn ${activeDrawer === 'episodes' ? 'active' : ''}`}
+              onClick={() => setActiveDrawer(activeDrawer === 'episodes' ? 'none' : 'episodes')}
             >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <line x1="8" y1="6" x2="21" y2="6" />
+                <line x1="8" y1="12" x2="21" y2="12" />
+                <line x1="8" y1="18" x2="21" y2="18" />
+                <line x1="3" y1="6" x2="3.01" y2="6" />
+                <line x1="3" y1="12" x2="3.01" y2="12" />
+                <line x1="3" y1="18" x2="3.01" y2="18" />
+              </svg>
+              <span className="pv-hide-sm">Episodes</span>
+            </button>
+          )}
+
+          {/* Audio, Subtitles, Quality & Speed Unified Settings */}
+          <button
+            type="button"
+            className={`pv-pill-btn ${activeDrawer === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveDrawer(activeDrawer === 'settings' ? 'none' : 'settings')}
+            aria-label="Player Settings"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z" />
+            </svg>
+            <span className="pv-hide-sm">Settings</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Prime Video Center Controls (Rewind 10s | Play/Pause | Forward 10s) */}
+      {!hasError && (
+        <div className="pv-center-controls" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            className="pv-skip-btn"
+            onClick={() => skipBy(-10)}
+            aria-label="Rewind 10 seconds"
+            title="Rewind 10s"
+          >
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <polyline points="3 3 3 8 8 8" />
+            </svg>
+            <span className="pv-skip-num">10</span>
+          </button>
+
+          <button
+            type="button"
+            className="pv-play-btn-lg"
+            onClick={togglePlay}
+            aria-label={isPlaying ? 'Pause' : 'Play'}
+          >
+            {isPlaying ? (
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4.2" height="16" rx="1" />
+                <rect x="13.8" y="4" width="4.2" height="16" rx="1" />
+              </svg>
+            ) : (
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" style={{ marginLeft: '3px' }}>
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="pv-skip-btn"
+            onClick={() => skipBy(10)}
+            aria-label="Forward 10 seconds"
+            title="Forward 10s"
+          >
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+              <polyline points="21 3 21 8 16 8" />
+            </svg>
+            <span className="pv-skip-num">10</span>
+          </button>
+        </div>
+      )}
+
+      {/* Floating Skip Intro Pill */}
+      {showSkipIntro && (
+        <button
+          type="button"
+          className="pv-skip-intro-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (videoRef.current) videoRef.current.currentTime = Math.min(duration - 2, 35);
+            setSkipIntroDismissed(true);
+            showToast('Skipped Intro');
+          }}
+        >
+          <span>Skip Intro</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <polyline points="13 17 18 12 13 7" />
+            <polyline points="6 17 11 12 6 7" />
+          </svg>
+        </button>
+      )}
+
+      {/* Up Next Episode Card */}
+      {showUpNext && nextEpisode && (
+        <div className="pv-upnext-card" onClick={(e) => e.stopPropagation()}>
+          <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#38BDF8', letterSpacing: '0.08em' }}>
+            UP NEXT
+          </div>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <img src={nextEpisode.thumbnail} alt={nextEpisode.title} className="pv-episode-thumb" />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '0.86rem', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {nextEpisode.title}
+              </div>
+              <div style={{ fontSize: '0.74rem', color: '#9CA3AF', marginTop: '2px' }}>{nextEpisode.duration}</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              style={{
+                flex: 1,
+                padding: '8px 12px',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#FFFFFF',
+                color: '#00050D',
+                fontWeight: 800,
+                fontSize: '0.8rem',
+                cursor: 'pointer'
+              }}
+              onClick={() => onSelectEpisode?.(nextEpisode)}
+            >
+              ▶ Play Next
+            </button>
+            <button
+              type="button"
+              style={{
+                padding: '8px 12px',
+                borderRadius: '8px',
+                border: '1px solid rgba(255,255,255,0.2)',
+                background: 'transparent',
+                color: '#E4E4E7',
+                fontWeight: 600,
+                fontSize: '0.8rem',
+                cursor: 'pointer'
+              }}
+              onClick={() => setUpNextDismissed(true)}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Scrubber & Controls */}
+      <footer className="pv-bottom-bar" onClick={(e) => e.stopPropagation()}>
+        {/* Interactive Timeline */}
+        <div
+          className="pv-scrubber-wrap"
+          onClick={(e) => seekFromClientX(e.clientX, e.currentTarget.getBoundingClientRect())}
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            setHoverPercent(ratio * 100);
+            setHoverTime(ratio * duration);
+          }}
+          onMouseLeave={() => setHoverTime(null)}
+          onTouchMove={(e) => {
+            const touch = e.touches[0];
+            if (touch) seekFromClientX(touch.clientX, e.currentTarget.getBoundingClientRect());
+          }}
+        >
+          {hoverTime !== null && (
+            <div className="pv-hover-time" style={{ left: `${hoverPercent}%` }}>
               {formatTime(hoverTime)}
             </div>
           )}
-
-          {/* Buffered Progress */}
-          <div
-            className="otv-scrubber-buffered"
-            style={{ width: `${bufferedPercent}%` }}
-          />
-
-          {/* Played Progress */}
-          <div
-            className="otv-scrubber-played"
-            style={{ width: `${progressPercent}%` }}
-          >
-            <div className="otv-scrubber-handle" />
+          <div className="pv-scrubber-rail">
+            <div className="pv-scrubber-buffered" style={{ width: `${bufferedPercent}%` }} />
+            <div className="pv-scrubber-played" style={{ width: `${progressPercent}%` }} />
+            <div className="pv-scrubber-thumb" style={{ left: `${progressPercent}%` }} />
           </div>
         </div>
 
-        {/* Action Controls Row */}
-        <div className="otv-controls-actions-row">
-          {/* Left: Play/Pause, Skips, Volume, Timers */}
-          <div className="otv-left-controls">
-            <button
-              type="button"
-              className="otv-control-btn otv-play-btn"
-              onClick={togglePlay}
-              aria-label={isPlaying ? 'Pause' : 'Play'}
-              title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-            >
-              {isPlaying ? (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                  <rect x="6" y="4" width="4" height="16" />
-                  <rect x="14" y="4" width="4" height="16" />
+        {/* Bottom Action Row */}
+        <div className="pv-bottom-row">
+          <div className="pv-bottom-left">
+            <button type="button" className="pv-ctrl-btn" onClick={toggleMute} aria-label={isMuted ? 'Unmute' : 'Mute'}>
+              {isMuted || volume === 0 ? (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <line x1="23" y1="9" x2="17" y2="15" />
+                  <line x1="17" y1="9" x2="23" y2="15" />
                 </svg>
               ) : (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                  <polygon points="5 3 19 12 5 21 5 3" />
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
                 </svg>
               )}
             </button>
 
-            {/* Rewind 10s */}
-            <button
-              type="button"
-              className="otv-control-btn"
-              onClick={() => skipSeconds(-10)}
-              title="Rewind 10 Seconds (Left Arrow)"
-              aria-label="Rewind 10 Seconds"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <polyline points="1 4 1 10 7 10" />
-                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
-              </svg>
-              <span className="otv-btn-badge-text">10</span>
-            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={isMuted ? 0 : volume}
+              onChange={handleVolumeChange}
+              className="pv-volume-slider"
+              aria-label="Volume"
+            />
 
-            {/* Forward 10s */}
-            <button
-              type="button"
-              className="otv-control-btn"
-              onClick={() => skipSeconds(10)}
-              title="Forward 10 Seconds (Right Arrow)"
-              aria-label="Forward 10 Seconds"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <polyline points="23 4 23 10 17 10" />
-                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-              </svg>
-              <span className="otv-btn-badge-text">10</span>
-            </button>
-
-            {/* Volume Control */}
-            <div className="otv-volume-cluster">
-              <button
-                type="button"
-                className="otv-control-btn"
-                onClick={toggleMute}
-                aria-label={isMuted ? 'Unmute' : 'Mute'}
-                title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
-              >
-                {isMuted || volume === 0 ? (
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <line x1="1" y1="1" x2="23" y2="23" />
-                    <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" />
-                    <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23" />
-                  </svg>
-                ) : (
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
-                  </svg>
-                )}
-              </button>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={isMuted ? 0 : volume}
-                onChange={handleVolumeChange}
-                className="otv-volume-slider"
-                aria-label="Volume slider"
-              />
-            </div>
-
-            {/* Current / Duration Timer */}
-            <div className="otv-time-display otv-body-sm">
-              <span className="otv-time-current">{formatTime(currentTime)}</span>
-              <span className="otv-time-divider">/</span>
-              <span className="otv-time-duration">{formatTime(duration)}</span>
-            </div>
+            <span className="pv-time-readout">
+              {formatTime(currentTime)}{' '}
+              <span className="pv-time-muted">/ -{formatTime(remainingTime)}</span>
+            </span>
           </div>
 
-          {/* Right: Subtitles, Speed, Quality, Fullscreen */}
-          <div className="otv-right-controls">
-            {/* Speed Selector */}
-            <div className="otv-control-relative-wrap">
+          <div className="pv-bottom-right">
+            {nextEpisode && onSelectEpisode && (
               <button
                 type="button"
-                className="otv-control-btn otv-text-btn"
-                onClick={() => {
-                  setShowSpeedMenu(!showSpeedMenu);
-                  setShowSubtitlesMenu(false);
-                  setShowQualityMenu(false);
-                }}
-                title="Playback Speed"
-                aria-label="Playback Speed"
+                className="pv-ctrl-btn"
+                onClick={() => onSelectEpisode(nextEpisode)}
+                title={`Next: ${nextEpisode.title}`}
               >
-                <span>{playbackRate}x</span>
-              </button>
-
-              {showSpeedMenu && (
-                <div className="otv-dropdown-menu">
-                  <div className="otv-dropdown-header">Speed</div>
-                  {PLAYBACK_RATES.map((rate) => (
-                    <button
-                      key={rate}
-                      type="button"
-                      className={`otv-dropdown-item ${playbackRate === rate ? 'active' : ''}`}
-                      onClick={() => setSpeed(rate)}
-                    >
-                      {rate === 1 ? '1x (Normal)' : `${rate}x`}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Subtitles / Audio Tracks */}
-            <div className="otv-control-relative-wrap">
-              <button
-                type="button"
-                className={`otv-control-btn ${activeSubtitle !== 'Off' ? 'is-active-feature' : ''}`}
-                onClick={() => {
-                  setShowSubtitlesMenu(!showSubtitlesMenu);
-                  setShowSpeedMenu(false);
-                  setShowQualityMenu(false);
-                }}
-                title="Subtitles & Audio"
-                aria-label="Subtitles & Audio"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                  <line x1="8" y1="9" x2="16" y2="9" />
-                  <line x1="8" y1="13" x2="14" y2="13" />
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="5 4 15 12 5 20 5 4" />
+                  <rect x="17" y="5" width="2.5" height="14" />
                 </svg>
+                <span className="pv-hide-sm">Next Ep</span>
               </button>
-
-              {showSubtitlesMenu && (
-                <div className="otv-dropdown-menu">
-                  <div className="otv-dropdown-header">Subtitles</div>
-                  {availableSubtitles.map((label) => (
-                    <button
-                      key={label}
-                      type="button"
-                      className={`otv-dropdown-item ${activeSubtitle === label ? 'active' : ''}`}
-                      onClick={() => selectSubtitle(label)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Stream Quality Selector (Auto / 1080p / 720p / 480p / 360p) */}
-            {true && (
-              <div className="otv-control-relative-wrap">
-                <button
-                  type="button"
-                  className={`otv-control-btn otv-text-btn ${showQualityMenu ? 'is-active-feature' : ''}`}
-                  onClick={() => {
-                    setShowQualityMenu(!showQualityMenu);
-                    setShowSpeedMenu(false);
-                    setShowSubtitlesMenu(false);
-                  }}
-                  title="Stream Quality"
-                  aria-label="Stream Quality Settings"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '0 8px',
-                    width: 'auto',
-                    minWidth: '42px',
-                    borderRadius: '16px',
-                    backgroundColor: showQualityMenu ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                    border: showQualityMenu ? '1px solid #FFFFFF' : '1px solid rgba(255, 255, 255, 0.15)'
-                  }}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                    <circle cx="12" cy="12" r="3" />
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                  </svg>
-                  <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.4px' }}>
-                    {activeQuality === 'auto' ? 'AUTO' : activeQuality.toUpperCase()}
-                  </span>
-                </button>
-
-                {showQualityMenu && (
-                  <div
-                    className="otv-dropdown-menu"
-                    style={{
-                      position: 'absolute',
-                      bottom: '52px',
-                      right: '0',
-                      width: '260px',
-                      backgroundColor: '#101014',
-                      border: '1px solid rgba(255, 255, 255, 0.18)',
-                      borderRadius: '10px',
-                      padding: '6px 0',
-                      boxShadow: '0 20px 45px rgba(0, 0, 0, 0.9)',
-                      zIndex: 100
-                    }}
-                  >
-                    <div
-                      style={{
-                        padding: '8px 16px',
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginBottom: '4px'
-                      }}
-                    >
-                      <span style={{ fontSize: '11px', fontWeight: 800, color: '#A1A1AA', letterSpacing: '0.08em' }}>
-                        STREAM QUALITY
-                      </span>
-                      <span style={{ fontSize: '10px', color: '#10B981', fontWeight: 700, backgroundColor: 'rgba(16, 185, 129, 0.15)', padding: '2px 6px', borderRadius: '4px' }}>
-                        HD READY
-                      </span>
-                    </div>
-
-                    {QUALITY_LEVELS.map((qual) => {
-                      const isSelected = activeQuality === qual.id;
-                      return (
-                        <button
-                          key={qual.id}
-                          type="button"
-                          onClick={() => selectQuality(qual.id)}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '10px 16px',
-                            width: '100%',
-                            textAlign: 'left',
-                            backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
-                            borderLeft: isSelected ? '3px solid #FFFFFF' : '3px solid transparent',
-                            borderTop: 'none',
-                            borderRight: 'none',
-                            borderBottom: 'none',
-                            cursor: 'pointer',
-                            transition: 'background 0.15s ease'
-                          }}
-                        >
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <span style={{ fontSize: '13px', fontWeight: isSelected ? 700 : 500, color: isSelected ? '#FFFFFF' : '#E4E4E7' }}>
-                                {qual.title}
-                              </span>
-                              {qual.badge && (
-                                <span
-                                  style={{
-                                    fontSize: '9px',
-                                    fontWeight: 800,
-                                    padding: '1px 5px',
-                                    borderRadius: '3px',
-                                    backgroundColor: isSelected ? '#FFFFFF' : 'rgba(255, 255, 255, 0.12)',
-                                    color: isSelected ? '#000000' : '#FFFFFF'
-                                  }}
-                                >
-                                  {qual.badge}
-                                </span>
-                              )}
-                            </div>
-                            <p style={{ fontSize: '10px', color: '#71717A', marginTop: '2px' }}>
-                              {qual.description}
-                            </p>
-                          </div>
-                          {isSelected && (
-                            <span style={{ color: '#FFFFFF', fontWeight: 'bold', fontSize: '14px', marginLeft: '8px' }}>
-                              ✓
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
             )}
 
-            {/* Spatial Audio Badge */}
-            <span className="otv-audio-badge otv-badge" title="Dolby Atmos Spatial Audio Enabled">
-              DOLBY 5.1
-            </span>
+            <button type="button" className="pv-ctrl-btn" onClick={togglePiP} title="Picture-in-Picture">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor" />
+              </svg>
+            </button>
 
-            {/* Fullscreen Button */}
             <button
               type="button"
-              className="otv-control-btn"
+              className="pv-ctrl-btn"
               onClick={toggleFullscreen}
+              title={isFullscreen ? 'Exit Fullscreen (F)' : 'Fullscreen (F)'}
               aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-              title={isFullscreen ? 'Exit Fullscreen (F)' : 'Enter Fullscreen (F)'}
             >
               {isFullscreen ? (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
+                  <polyline points="4 14 10 14 10 20" />
+                  <polyline points="20 10 14 10 14 4" />
+                  <line x1="14" y1="10" x2="21" y2="3" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
                 </svg>
               ) : (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
+                  <polyline points="15 3 21 3 21 9" />
+                  <polyline points="9 21 3 21 3 15" />
+                  <line x1="21" y1="3" x2="14" y2="10" />
+                  <line x1="3" y1="21" x2="10" y2="14" />
                 </svg>
               )}
             </button>
           </div>
         </div>
-      </div>
+      </footer>
+
+      {/* Side Drawer: Settings (Quality, Speed, Subtitles, Audio) */}
+      {activeDrawer === 'settings' && (
+        <div className="pv-drawer-backdrop" onClick={() => setActiveDrawer('none')}>
+          <div className="pv-drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="pv-drawer-header">
+              <h3 className="pv-drawer-title">Playback Settings</h3>
+              <button
+                type="button"
+                className="pv-icon-circle"
+                style={{ width: '32px', height: '32px' }}
+                onClick={() => setActiveDrawer('none')}
+                aria-label="Close Settings"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="pv-setting-group">
+              <span className="pv-setting-label">Video Quality</span>
+              <div className="pv-option-grid">
+                {QUALITY_LEVELS.map((q) => (
+                  <button
+                    key={q.id}
+                    type="button"
+                    className={`pv-option-chip ${activeQuality === q.id ? 'active' : ''}`}
+                    onClick={() => handleSelectQuality(q.id)}
+                  >
+                    {q.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="pv-setting-group">
+              <span className="pv-setting-label">Playback Speed</span>
+              <div className="pv-option-grid">
+                {PLAYBACK_RATES.map((rate) => (
+                  <button
+                    key={rate}
+                    type="button"
+                    className={`pv-option-chip ${playbackRate === rate ? 'active' : ''}`}
+                    onClick={() => handleSelectSpeed(rate)}
+                  >
+                    {rate === 1 ? 'Normal (1x)' : `${rate}x`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="pv-setting-group">
+              <span className="pv-setting-label">Audio Track</span>
+              <div className="pv-option-grid">
+                {['Original', 'Hindi', 'English'].map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    className={`pv-option-chip ${activeAudio === lang ? 'active' : ''}`}
+                    onClick={() => {
+                      setActiveAudio(lang);
+                      showToast(`Audio: ${lang}`);
+                    }}
+                  >
+                    {lang}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="pv-setting-group">
+              <span className="pv-setting-label">Subtitles</span>
+              <div className="pv-option-grid">
+                {subtitleOptions.map((sub) => (
+                  <button
+                    key={sub}
+                    type="button"
+                    className={`pv-option-chip ${activeSubtitle === sub ? 'active' : ''}`}
+                    onClick={() => handleSelectSubtitle(sub)}
+                  >
+                    {sub}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Side Drawer: Episodes */}
+      {activeDrawer === 'episodes' && episodes.length > 0 && (
+        <div className="pv-drawer-backdrop" onClick={() => setActiveDrawer('none')}>
+          <div className="pv-drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="pv-drawer-header">
+              <h3 className="pv-drawer-title">Episodes ({episodes.length})</h3>
+              <button
+                type="button"
+                className="pv-icon-circle"
+                style={{ width: '32px', height: '32px' }}
+                onClick={() => setActiveDrawer('none')}
+                aria-label="Close Episodes"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {episodes.map((ep) => {
+                const isCurrent = ep.title === episodeTitle;
+                return (
+                  <button
+                    key={ep.id}
+                    type="button"
+                    className={`pv-episode-row ${isCurrent ? 'active' : ''}`}
+                    onClick={() => {
+                      onSelectEpisode?.(ep);
+                      setActiveDrawer('none');
+                    }}
+                  >
+                    <img src={ep.thumbnail} alt={ep.title} className="pv-episode-thumb" />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700 }}>{ep.title}</div>
+                      <div style={{ fontSize: '0.73rem', color: '#9CA3AF', marginTop: '3px' }}>
+                        Episode {ep.episodeNumber} &bull; {ep.duration}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Error Recovery Overlay */}
+      {hasError && (
+        <div className="pv-error-box" onClick={(e) => e.stopPropagation()}>
+          <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>Playback Interrupted</h3>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: '#9CA3AF' }}>
+            {errorMessage || 'Could not load video right now. Check your connection and retry.'}
+          </p>
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '6px' }}>
+            <button
+              type="button"
+              style={{
+                padding: '9px 18px',
+                borderRadius: '9px',
+                border: 'none',
+                background: '#FFFFFF',
+                color: '#00050D',
+                fontWeight: 800,
+                cursor: 'pointer'
+              }}
+              onClick={() => {
+                setHasError(false);
+                setIsLoading(true);
+                videoRef.current?.load();
+                videoRef.current?.play().catch(() => {});
+              }}
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              style={{
+                padding: '9px 18px',
+                borderRadius: '9px',
+                border: '1px solid rgba(255,255,255,0.22)',
+                background: 'transparent',
+                color: '#FFFFFF',
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+              onClick={handleExitPlayer}
+            >
+              Back
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
