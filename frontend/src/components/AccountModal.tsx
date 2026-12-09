@@ -1313,30 +1313,6 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   </div>
                 ))}
 
-                {/* Notifications */}
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <h4 className="ov-card-title">Notifications</h4>
-                  {[
-                    { key: 'newReleases' as const, title: 'New Episodes & Releases', desc: 'Get notified when new Oldverse Originals drop.' },
-                    { key: 'recommendations' as const, title: 'Show Recommendations', desc: 'Picks based on what you enjoy watching.' }
-                  ].map((item) => (
-                    <div key={item.key} className="ov-toggle-row">
-                      <div>
-                        <div style={{ fontSize: '0.88rem', fontWeight: 600 }}>{item.title}</div>
-                        <div style={{ fontSize: '0.77rem', color: '#9CA3AF', marginTop: '2px' }}>{item.desc}</div>
-                      </div>
-                      <button
-                        type="button"
-                        className={`ov-switch ${notifications[item.key] ? 'on' : 'off'}`}
-                        onClick={() => setNotifications((n) => ({ ...n, [item.key]: !n[item.key] }))}
-                        aria-label={item.title}
-                      >
-                        <span className="ov-switch-knob" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
                 {settingsMsg && (
                   <div className={`ov-banner ${settingsMsg.type}`}>
                     {settingsMsg.type === 'success' ? '✓ ' : '! '}
