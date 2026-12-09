@@ -13,6 +13,7 @@ import { AllSeriesExplorer } from '../../components/AllSeriesExplorer';
 import { CookiePreferencesModal } from '../../components/CookiePreferencesModal';
 import { AccountModal, AvatarFigure, resolveAvatarPreset } from '../../components/AccountModal';
 import { SpotifyMusicView } from '../../components/SpotifyMusicView';
+import { CategoryScreenView } from '../../components/CategoryScreenView';
 import dynamic from 'next/dynamic';
 import { contentApi, playbackApi } from '../../lib/api';
 import '../../styles/mobile-prime-ott.css';
@@ -373,7 +374,7 @@ export default function HomePage() {
 
   // Navigation & UI States
   const [isNavScrolled, setIsNavScrolled] = useState(false);
-  const [activeTab, setActiveTab] = useState<'home' | 'tv' | 'movies' | 'originals' | 'popular' | 'mylist'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'tv' | 'movies' | 'originals' | 'series' | 'popular' | 'mylist'>('home');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFilter, setSearchFilter] = useState('All');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -912,10 +913,13 @@ export default function HomePage() {
             <li>
               <button
                 type="button"
-                className={`nav-menu-link-btn ${isSeriesExplorerOpen ? 'active' : ''}`}
+                className={`nav-menu-link-btn ${activeTab === 'series' && !isNotificationScreenOpen && !isSeriesExplorerOpen ? 'active' : ''}`}
                 onClick={() => {
-                  openSeriesExplorer('All');
+                  setActiveTab('series');
                   setIsNotificationScreenOpen(false);
+                  setIsSeriesExplorerOpen(false);
+                  setSearchQuery('');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               >
                 TV Series
@@ -929,6 +933,8 @@ export default function HomePage() {
                   setActiveTab('tv');
                   setIsNotificationScreenOpen(false);
                   setIsSeriesExplorerOpen(false);
+                  setSearchQuery('');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               >
                 Music TV
@@ -942,6 +948,8 @@ export default function HomePage() {
                   setActiveTab('movies');
                   setIsNotificationScreenOpen(false);
                   setIsSeriesExplorerOpen(false);
+                  setSearchQuery('');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               >
                 Movies
@@ -952,8 +960,11 @@ export default function HomePage() {
                 type="button"
                 className={`nav-menu-link-btn ${activeTab === 'originals' && !isNotificationScreenOpen && !isSeriesExplorerOpen ? 'active' : ''}`}
                 onClick={() => {
-                  openSeriesExplorer('Originals');
+                  setActiveTab('originals');
                   setIsNotificationScreenOpen(false);
+                  setIsSeriesExplorerOpen(false);
+                  setSearchQuery('');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               >
                 Originals
@@ -1712,6 +1723,20 @@ export default function HomePage() {
             });
           }}
         />
+      ) : activeTab === 'movies' || activeTab === 'series' || activeTab === 'originals' || activeTab === 'mylist' ? (
+        <CategoryScreenView
+          mode={activeTab}
+          shows={allCatalogShows}
+          myListIds={myListIds}
+          onPlay={(show) => openCinemaModal(show)}
+          onOpenDetails={(show) => setDetailsShow(show)}
+          onToggleMyList={(id, e) => toggleMyList(id, e)}
+          onNavigateTab={(tab) => {
+            setActiveTab(tab);
+            setIsSeriesExplorerOpen(false);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
       ) : (
         <>
           {/* =====================================================================
@@ -2387,11 +2412,13 @@ export default function HomePage() {
 
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'movies' && !isNotificationScreenOpen ? 'active' : ''}`}
+          className={`mobile-nav-item ${activeTab === 'movies' && !isNotificationScreenOpen && !isAccountModalOpen ? 'active' : ''}`}
           onClick={() => {
             setActiveTab('movies');
             setIsNotificationScreenOpen(false);
-            window.scrollTo({ top: 380, behavior: 'smooth' });
+            setIsSeriesExplorerOpen(false);
+            setSearchQuery('');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="Movies"
         >
@@ -2407,11 +2434,13 @@ export default function HomePage() {
 
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'originals' && !isNotificationScreenOpen ? 'active' : ''}`}
+          className={`mobile-nav-item ${activeTab === 'originals' && !isNotificationScreenOpen && !isAccountModalOpen ? 'active' : ''}`}
           onClick={() => {
             setActiveTab('originals');
             setIsNotificationScreenOpen(false);
-            window.scrollTo({ top: 380, behavior: 'smooth' });
+            setIsSeriesExplorerOpen(false);
+            setSearchQuery('');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="Originals"
         >
@@ -2423,10 +2452,13 @@ export default function HomePage() {
 
         <button
           type="button"
-          className={`mobile-nav-item ${isSeriesExplorerOpen ? 'active' : ''}`}
+          className={`mobile-nav-item ${activeTab === 'series' && !isNotificationScreenOpen && !isAccountModalOpen ? 'active' : ''}`}
           onClick={() => {
-            openSeriesExplorer('All');
+            setActiveTab('series');
             setIsNotificationScreenOpen(false);
+            setIsSeriesExplorerOpen(false);
+            setSearchQuery('');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="All Series"
         >
@@ -2441,12 +2473,13 @@ export default function HomePage() {
 
         <button
           type="button"
-          className={`mobile-nav-item ${activeTab === 'mylist' && !isNotificationScreenOpen && !isSeriesExplorerOpen ? 'active' : ''}`}
+          className={`mobile-nav-item ${activeTab === 'mylist' && !isNotificationScreenOpen && !isAccountModalOpen ? 'active' : ''}`}
           onClick={() => {
             setActiveTab('mylist');
             setIsNotificationScreenOpen(false);
             setIsSeriesExplorerOpen(false);
-            window.scrollTo({ top: 380, behavior: 'smooth' });
+            setSearchQuery('');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           aria-label="My List"
         >
