@@ -1,44 +1,28 @@
 /* ============================================================================
-   THEOLDVERSE MUSIC TV — LAUNCHING SOON SHOWCASE
-   Cinematic dark-glass experience with spinning vinyl & live equalizer bars
+   THEOLDVERSE MUSIC TV — CLEAN MASCOT COMING SOON SCREEN
+   Pure black seamless canvas so mascot artwork blends edge-free
    ============================================================================ */
 
 .ov-music-soon {
-  position: relative;
-  min-height: 100vh;
-  background: radial-gradient(circle at 18% 12%, rgba(229, 9, 20, 0.2) 0%, transparent 42%),
-    radial-gradient(circle at 84% 24%, rgba(56, 189, 248, 0.16) 0%, transparent 44%),
-    radial-gradient(circle at 50% 80%, rgba(139, 92, 246, 0.14) 0%, transparent 50%),
-    #00050d;
-  color: #f4f4f5;
-  padding: 96px 24px 96px;
-  overflow: hidden;
+  min-height: 100dvh;
+  background: #000000;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 78px 20px 88px;
+  box-sizing: border-box;
   font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-.ov-music-container {
-  max-width: 1080px;
-  margin: 0 auto;
-  position: relative;
-  z-index: 2;
+.ov-music-card {
+  width: 100%;
+  max-width: 480px;
   display: flex;
   flex-direction: column;
-  gap: 36px;
-}
-
-/* Hero Card */
-.ov-music-hero {
-  position: relative;
-  border-radius: 24px;
-  padding: 40px 36px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.06) 0%, rgba(12, 16, 26, 0.85) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65);
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(240px, 0.85fr);
   align-items: center;
-  gap: 36px;
-  overflow: hidden;
+  text-align: center;
+  gap: 16px;
 }
 
 .ov-music-pill {
@@ -47,26 +31,25 @@
   gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(229, 9, 20, 0.16);
-  border: 1px solid rgba(229, 9, 20, 0.42);
-  color: #fda4af;
-  font-size: 0.74rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e4e4e7;
+  font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  width: fit-content;
 }
 
 .ov-pulse-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #e50914;
-  box-shadow: 0 0 12px #e50914;
-  animation: ovMusicPulse 1.6s ease-in-out infinite;
+  box-shadow: 0 0 10px #e50914;
+  animation: ovMascotPulse 1.6s ease-in-out infinite;
 }
 
-@keyframes ovMusicPulse {
+@keyframes ovMascotPulse {
   0%,
   100% {
     opacity: 1;
@@ -74,461 +57,105 @@
   }
   50% {
     opacity: 0.45;
-    transform: scale(1.35);
+    transform: scale(1.3);
+  }
+}
+
+.ov-mascot-wrap {
+  width: 100%;
+  max-width: 310px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 0;
+}
+
+.ov-mascot-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: ovMascotFloat 4.2s ease-in-out infinite;
+}
+
+@keyframes ovMascotFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
   }
 }
 
 .ov-music-heading {
-  margin: 16px 0 12px;
-  font-size: clamp(1.9rem, 4.2vw, 3.15rem);
+  margin: 0;
+  font-size: clamp(1.6rem, 5vw, 2.25rem);
   font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   color: #ffffff;
 }
 
-.ov-music-gradient-text {
-  background: linear-gradient(90deg, #ffffff 0%, #fda4af 45%, #7dd3fc 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .ov-music-lead {
-  margin: 0 0 24px;
-  font-size: 0.98rem;
-  line-height: 1.6;
-  color: #b4bac8;
-  max-width: 540px;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #a1a1aa;
+  max-width: 380px;
 }
 
-.ov-music-cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-}
-
-.ov-music-btn-primary {
+.ov-notify-btn {
+  margin-top: 8px;
+  min-width: 210px;
+  padding: 13px 28px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
+  color: #000000;
+  font-size: 0.94rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 9px;
-  padding: 12px 22px;
-  border-radius: 12px;
-  border: none;
-  background: #ffffff;
-  color: #050810;
-  font-size: 0.9rem;
-  font-weight: 800;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+  box-shadow: 0 12px 32px rgba(255, 255, 255, 0.14);
 }
 
-.ov-music-btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 28px rgba(255, 255, 255, 0.18);
+.ov-notify-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(255, 255, 255, 0.22);
 }
 
-.ov-music-btn-primary.playing {
-  background: linear-gradient(90deg, #e50914 0%, #f43f5e 100%);
-  color: #ffffff;
-  box-shadow: 0 12px 30px rgba(229, 9, 20, 0.35);
-}
-
-.ov-music-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 12px 20px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-  font-size: 0.88rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.16s ease;
-}
-
-.ov-music-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.ov-music-btn-secondary.notified {
+.ov-notify-btn.notified {
   background: rgba(16, 185, 129, 0.16);
-  border-color: rgba(16, 185, 129, 0.48);
   color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.5);
+  box-shadow: 0 10px 26px rgba(16, 185, 129, 0.18);
 }
 
-/* Vinyl + Equalizer Visual Stage */
-.ov-music-visual {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 20px;
-}
-
-.ov-vinyl-stage {
-  position: relative;
-  width: 224px;
-  height: 224px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ov-vinyl-glow {
-  position: absolute;
-  inset: -14px;
-  border-radius: 50%;
-  background: conic-gradient(
-    from 0deg,
-    rgba(229, 9, 20, 0.45),
-    rgba(56, 189, 248, 0.35),
-    rgba(139, 92, 246, 0.45),
-    rgba(229, 9, 20, 0.45)
-  );
-  filter: blur(22px);
-  opacity: 0.65;
-  animation: ovVinylSpin 10s linear infinite;
-}
-
-.ov-vinyl-disc {
-  position: relative;
-  width: 210px;
-  height: 210px;
-  border-radius: 50%;
-  background: repeating-radial-gradient(
-    circle at center,
-    #11131b 0px,
-    #11131b 4px,
-    #1b1f2c 5px,
-    #0e1017 7px
-  );
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), inset 0 0 24px rgba(255, 255, 255, 0.06);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: ovVinylSpin 14s linear infinite;
-}
-
-.ov-vinyl-disc.fast {
-  animation-duration: 4.5s;
-}
-
-.ov-vinyl-label {
-  width: 82px;
-  height: 82px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #e50914 0%, #7f1d1d 100%);
-  border: 3px solid rgba(255, 255, 255, 0.25);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  box-shadow: 0 0 20px rgba(229, 9, 20, 0.45);
-}
-
-.ov-vinyl-spindle {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #00050d;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  margin-bottom: 3px;
-}
-
-.ov-vinyl-label span {
-  font-size: 0.56rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #ffffff;
-}
-
-@keyframes ovVinylSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Animated Equalizer Bars */
-.ov-eq-bars {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 5px;
-  height: 32px;
-}
-
-.ov-eq-bar {
-  width: 5px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #7dd3fc 0%, #e50914 100%);
-  height: 8px;
-  animation: ovEqIdle 1.6s ease-in-out infinite;
-}
-
-.ov-eq-bars.active .ov-eq-bar {
-  animation: ovEqDance 0.65s ease-in-out infinite;
-}
-
-.ov-eq-bar:nth-child(1) { animation-delay: 0s; }
-.ov-eq-bar:nth-child(2) { animation-delay: 0.12s; }
-.ov-eq-bar:nth-child(3) { animation-delay: 0.25s; }
-.ov-eq-bar:nth-child(4) { animation-delay: 0.08s; }
-.ov-eq-bar:nth-child(5) { animation-delay: 0.3s; }
-.ov-eq-bar:nth-child(6) { animation-delay: 0.18s; }
-.ov-eq-bar:nth-child(7) { animation-delay: 0.05s; }
-.ov-eq-bar:nth-child(8) { animation-delay: 0.22s; }
-.ov-eq-bar:nth-child(9) { animation-delay: 0.14s; }
-
-@keyframes ovEqIdle {
-  0%,
-  100% {
-    height: 7px;
-    opacity: 0.55;
-  }
-  50% {
-    height: 18px;
-    opacity: 0.95;
-  }
-}
-
-@keyframes ovEqDance {
-  0%,
-  100% {
-    height: 8px;
-  }
-  50% {
-    height: 32px;
-  }
-}
-
-/* Section Headers */
-.ov-music-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.ov-music-section-title {
-  margin: 0;
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: #ffffff;
-  letter-spacing: -0.02em;
-}
-
-.ov-music-section-sub {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #9ca3af;
-}
-
-/* Upcoming OST Cards */
-.ov-ost-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.ov-ost-card {
-  border-radius: 16px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  display: flex;
-  flex-direction: column;
-  transition: transform 0.18s ease, border-color 0.18s ease;
-}
-
-.ov-ost-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(255, 255, 255, 0.24);
-}
-
-.ov-ost-thumb-wrap {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: #101521;
-}
-
-.ov-ost-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.ov-ost-tag {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 4px 9px;
-  border-radius: 6px;
-  background: rgba(0, 5, 13, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  font-size: 0.65rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: #ffffff;
-}
-
-.ov-ost-body {
-  padding: 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1;
-}
-
-.ov-ost-title {
-  margin: 0;
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.ov-ost-desc {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #9ca3af;
-  line-height: 1.45;
-  flex: 1;
-}
-
-.ov-ost-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.ov-ost-genre {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #7dd3fc;
-}
-
-.ov-ost-like-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.05);
-  color: #e4e4e7;
-  font-size: 0.74rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.ov-ost-like-btn.liked {
-  background: rgba(229, 9, 20, 0.2);
-  border-color: rgba(229, 9, 20, 0.55);
-  color: #fda4af;
-}
-
-/* Feature Bento Grid */
-.ov-music-features-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.ov-music-feature-card {
-  padding: 18px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ov-music-feature-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.07);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-}
-
-.ov-music-feature-title {
-  margin: 2px 0 0;
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.ov-music-feature-desc {
+.ov-notify-note {
   margin: 0;
   font-size: 0.78rem;
-  color: #9ca3af;
-  line-height: 1.45;
+  color: #71717a;
 }
 
-/* Responsive */
-@media (max-width: 860px) {
+@media (max-width: 640px) {
   .ov-music-soon {
-    padding: 72px 16px 86px;
+    padding: 66px 18px 80px;
   }
 
-  .ov-music-hero {
-    grid-template-columns: 1fr;
-    padding: 26px 20px;
-    gap: 26px;
-    text-align: center;
+  .ov-mascot-wrap {
+    max-width: 245px;
   }
 
-  .ov-music-pill {
-    margin: 0 auto;
-  }
-
-  .ov-music-lead {
-    margin: 0 auto 20px;
-  }
-
-  .ov-music-cta-row {
-    justify-content: center;
-  }
-
-  .ov-vinyl-stage {
-    width: 176px;
-    height: 176px;
-  }
-
-  .ov-vinyl-disc {
-    width: 166px;
-    height: 166px;
-  }
-
-  .ov-vinyl-label {
-    width: 66px;
-    height: 66px;
-  }
-
-  .ov-ost-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ov-music-features-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .ov-notify-btn {
+    width: 100%;
+    max-width: 260px;
   }
 }
