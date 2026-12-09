@@ -569,18 +569,20 @@ export default function HomePage() {
   // Flatten unique shows across heroSlides and all catalog categories for global search
   const allCatalogShows = useMemo<ShowItem[]>(() => {
     const map = new Map<string, ShowItem>();
-    (heroSlides || []).filter(Boolean).forEach((item) => {
-      if (item && item.id) {
-        map.set(item.id, item);
+    const putItem = (item: ShowItem) => {
+      if (!item || !item.id) return;
+      const key = item.id.replace(/^(cw-|top-|trend-)/, '');
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, { ...item, id: key });
+      } else if (item.progress && !existing.progress) {
+        map.set(key, { ...existing, progress: item.progress });
       }
-    });
+    };
+    (heroSlides || []).filter(Boolean).forEach(putItem);
     Object.values(catalog || {}).forEach((list) => {
       if (Array.isArray(list)) {
-        list.filter(Boolean).forEach((item) => {
-          if (item && item.id && !map.has(item.id)) {
-            map.set(item.id, item);
-          }
-        });
+        list.filter(Boolean).forEach(putItem);
       }
     });
     return Array.from(map.values());

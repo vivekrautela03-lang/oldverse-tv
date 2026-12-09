@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import Image from 'next/image';
+import React, { useState, useMemo, useEffect } from 'react';
+import './AllSeriesExplorer.css';
 
 export interface SeriesShowItem {
   id: string;
@@ -30,6 +30,10 @@ interface AllSeriesExplorerProps {
   myListIds: string[];
 }
 
+function normalizeId(id: string): string {
+  return id.replace(/^(cw-|top-|trend-)/, '');
+}
+
 export const AllSeriesExplorer: React.FC<AllSeriesExplorerProps> = ({
   isOpen,
   onClose,
@@ -43,44 +47,80 @@ export const AllSeriesExplorer: React.FC<AllSeriesExplorerProps> = ({
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState<'match' | 'title' | 'seasons'>('match');
+  const [sortBy, setSortBy] = useState<'match' | 'title'>('match');
 
-  // Categories list
-  const categories = [
-    'All',
-    'Originals',
-    'Trending',
-    'Top 10',
-    'Sci-Fi',
-    'Thrillers',
-    'Romance',
-    'Continue Watching'
-  ];
+  // Sync category whenever explorer opens with a new category
+  useEffect(() => {
+    if (isOpen) {
+      setSelectedCategory(initialCategory || 'All');
+      setSelectedGenre('All');
+    }
+  }, [isOpen, initialCategory]);
 
-  // Genres list
-  const genres = ['All', 'Romance', 'Sci-Fi', 'Thriller', 'Crime', 'Drama', 'Mystery', 'Action'];
+  // ESC closes explorer
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
-  // Filtered & Sorted series
+  // Deduplicate series cleanly (eliminates cw-* duplicates while preserving progress)
+  const uniqueSeries = useMemo(() => {
+    const map = new Map<string, SeriesShowItem>();
+    for (const item of allSeries) {
+      if (!item?.id) continue;
+      const key = normalizeId(item.id);
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, { ...item, id: key });
+      } else {
+        map.set(key, {
+          ...existing,
+          progress: existing.progress || item.progress,
+          isOriginal: existing.isOriginal || item.isOriginal
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [allSeries]);
+
+  const savedSet = useMemo(() => new Set(myListIds.map(normalizeId)), [myListIds]);
+
+  const categories = ['All', 'Originals', 'Trending', 'Top 10', 'Romance', 'Thrillers', 'Continue Watching'];
+
+  const genres = useMemo(() => {
+    const set = new Set<string>(['All']);
+    uniqueSeries.forEach((s) => s.genres?.forEach((g) => g && set.add(g)));
+    return Array.from(set);
+  }, [uniqueSeries]);
+
   const filteredSeries = useMemo(() => {
-    return allSeries
+    return uniqueSeries
       .filter((item) => {
-        // Category filter
         if (selectedCategory === 'Originals' && !item.isOriginal) return false;
-        if (selectedCategory === 'Top 10' && !item.categoryTag?.includes('top10')) return false;
-        if (selectedCategory === 'Trending' && !item.categoryTag?.includes('trending')) return false;
-        if (selectedCategory === 'Sci-Fi' && !item.genres.some((g) => g.toLowerCase().includes('sci-fi') || g.toLowerCase().includes('cyber'))) return false;
-        if (selectedCategory === 'Thrillers' && !item.genres.some((g) => g.toLowerCase().includes('thriller') || g.toLowerCase().includes('crime') || g.toLowerCase().includes('mystery'))) return false;
-        if (selectedCategory === 'Romance' && !item.genres.some((g) => g.toLowerCase().includes('romance') || g.toLowerCase().includes('college'))) return false;
+        if (
+          selectedCategory === 'Thrillers' &&
+          !item.genres.some((g) => /thriller|crime|mystery|noir|suspense/i.test(g))
+        ) {
+          return false;
+        }
+        if (
+          selectedCategory === 'Romance' &&
+          !item.genres.some((g) => /romance|college|slice/i.test(g))
+        ) {
+          return false;
+        }
         if (selectedCategory === 'Continue Watching' && !item.progress) return false;
 
-        // Genre filter
         if (selectedGenre !== 'All') {
-          if (!item.genres.some((g) => g.toLowerCase().includes(selectedGenre.toLowerCase()))) {
+          if (!item.genres.some((g) => g.toLowerCase() === selectedGenre.toLowerCase())) {
             return false;
           }
         }
 
-        // Search filter
         if (searchTerm.trim()) {
           const q = searchTerm.toLowerCase();
           const matchTitle = item.title.toLowerCase().includes(q);
@@ -92,275 +132,221 @@ export const AllSeriesExplorer: React.FC<AllSeriesExplorerProps> = ({
         return true;
       })
       .sort((a, b) => {
-        if (sortBy === 'match') return b.matchScore - a.matchScore;
         if (sortBy === 'title') return a.title.localeCompare(b.title);
-        return (b.episodesCount || 8) - (a.episodesCount || 8);
+        return b.matchScore - a.matchScore;
       });
-  }, [allSeries, selectedCategory, selectedGenre, searchTerm, sortBy]);
+  }, [uniqueSeries, selectedCategory, selectedGenre, searchTerm, sortBy]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="all-series-explorer-overlay">
-      <div className="all-series-explorer-container">
-        {/* Top Control Bar */}
-        <div className="series-explorer-header">
-          <div className="series-explorer-header-left">
-            <button
-              type="button"
-              className="btn-back-to-browse"
-              onClick={onClose}
-              aria-label="Back to home browse"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <line x1="19" y1="12" x2="5" y2="12" />
-                <polyline points="12 19 5 12 12 5" />
-              </svg>
-              <span>Back to Browse</span>
-            </button>
+    <div className="ov-explorer-overlay" role="dialog" aria-modal="true" aria-label="All Oldverse Series Catalog">
+      {/* Top Header */}
+      <header className="ov-explorer-header">
+        <div className="ov-explorer-left">
+          <button type="button" className="ov-explorer-back" onClick={onClose}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <line x1="19" y1="12" x2="5" y2="12" />
+              <polyline points="12 19 5 12 12 5" />
+            </svg>
+            <span>Back</span>
+          </button>
 
-            <div className="series-explorer-titles">
-              <h1 className="series-explorer-heading">
-                All TheOldverse Series Catalog
-              </h1>
-              <span className="series-explorer-count-badge">
-                {filteredSeries.length} {filteredSeries.length === 1 ? 'Series' : 'Series Available'}
-              </span>
-            </div>
-          </div>
-
-          <div className="series-explorer-header-right">
-            {/* Live Search */}
-            <div className="series-search-box">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              <input
-                type="text"
-                placeholder="Search series by title or genre..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="series-search-input"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  className="series-search-clear"
-                  onClick={() => setSearchTerm('')}
-                  aria-label="Clear search"
-                >
-                  &times;
-                </button>
-              )}
-            </div>
-
-            {/* Sort Selector */}
-            <div className="series-sort-wrapper">
-              <label htmlFor="series-sort-select">Sort by:</label>
-              <select
-                id="series-sort-select"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                className="series-sort-select"
-              >
-                <option value="match">Highest Match</option>
-                <option value="title">Alphabetical (A-Z)</option>
-                <option value="seasons">Episodes / Seasons</option>
-              </select>
-            </div>
-
-            {/* Close Button */}
-            <button
-              type="button"
-              className="btn-series-explorer-close"
-              onClick={onClose}
-              title="Close Series Explorer"
-              aria-label="Close"
-            >
-              &times;
-            </button>
+          <div className="ov-explorer-title-wrap">
+            <h1 className="ov-explorer-heading">Oldverse Catalog</h1>
+            <span className="ov-explorer-count">
+              {filteredSeries.length} {filteredSeries.length === 1 ? 'Title' : 'Titles'}
+            </span>
           </div>
         </div>
 
-        {/* Category Pills Bar */}
-        <div className="series-filter-tabs-row">
-          <div className="series-category-pills">
-            {categories.map((cat) => (
+        <div className="ov-explorer-right">
+          <div className="ov-explorer-search">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              type="text"
+              placeholder="Search titles or genres..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="ov-explorer-search-input"
+            />
+            {searchTerm && (
               <button
-                key={cat}
                 type="button"
-                className={`series-tab-pill ${selectedCategory === cat ? 'active' : ''}`}
-                onClick={() => setSelectedCategory(cat)}
+                className="ov-explorer-clear"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
               >
-                {cat}
+                &times;
               </button>
-            ))}
+            )}
           </div>
 
-          <div className="series-genre-pills">
-            <span className="genre-filter-label">Genre:</span>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'match' | 'title')}
+            className="ov-explorer-sort"
+            aria-label="Sort catalog"
+          >
+            <option value="match">Top Rated</option>
+            <option value="title">A – Z</option>
+          </select>
+
+          <button type="button" className="ov-explorer-close" onClick={onClose} aria-label="Close">
+            &times;
+          </button>
+        </div>
+      </header>
+
+      {/* Category & Genre Pills */}
+      <div className="ov-explorer-filters">
+        <div className="ov-explorer-pill-group" role="tablist" aria-label="Categories">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={selectedCategory === cat}
+              className={`ov-explorer-pill ${selectedCategory === cat ? 'active' : ''}`}
+              onClick={() => setSelectedCategory(cat)}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        {genres.length > 1 && (
+          <div className="ov-explorer-pill-group" role="tablist" aria-label="Genres">
             {genres.map((g) => (
               <button
                 key={g}
                 type="button"
-                className={`genre-sub-pill ${selectedGenre === g ? 'active' : ''}`}
+                role="tab"
+                aria-selected={selectedGenre === g}
+                className={`ov-explorer-pill ${selectedGenre === g ? 'active' : ''}`}
                 onClick={() => setSelectedGenre(g)}
               >
                 {g}
               </button>
             ))}
           </div>
-        </div>
+        )}
+      </div>
 
-        {/* Series Content Grid */}
-        <div className="series-cards-scroll-body">
-          {filteredSeries.length === 0 ? (
-            <div className="series-empty-state">
-              <div className="series-empty-icon">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                  <rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18" />
-                  <line x1="7" y1="2" x2="7" y2="22" />
-                  <line x1="17" y1="2" x2="17" y2="22" />
-                  <line x1="2" y1="12" x2="22" y2="12" />
-                  <line x1="2" y1="7" x2="7" y2="7" />
-                  <line x1="2" y1="17" x2="7" y2="17" />
-                  <line x1="17" y1="17" x2="22" y2="17" />
-                  <line x1="17" y1="7" x2="22" y2="7" />
-                </svg>
-              </div>
-              <h2>No series found</h2>
-              <p>Try selecting a different category or clearing your search keywords.</p>
-              <button
-                type="button"
-                className="btn-reset-filters"
-                onClick={() => {
-                  setSelectedCategory('All');
-                  setSelectedGenre('All');
-                  setSearchTerm('');
-                }}
-              >
-                Reset All Filters
-              </button>
-            </div>
-          ) : (
-            <div className="all-series-grid">
-              {filteredSeries.map((show) => {
-                const isSaved = myListIds.includes(show.id);
-                return (
-                  <div
-                    key={show.id}
-                    className="series-grid-card"
-                    onClick={() => onSelectShow(show)}
-                  >
-                    <div className="series-card-poster-wrap">
-                      <Image
-                        src={show.backdrop}
-                        alt={show.title}
-                        width={360}
-                        height={202}
-                        className="series-card-img"
-                      />
-                      <div className="series-card-badges">
-                        {show.isOriginal && <span className="badge-series-orig">ORIGINAL</span>}
-                        <span className="badge-series-res">4K HDR</span>
+      {/* Catalog Grid */}
+      <div className="ov-explorer-body">
+        {filteredSeries.length === 0 ? (
+          <div className="ov-explorer-empty">
+            <h2 style={{ margin: 0, fontSize: '1.1rem', color: '#FFFFFF' }}>No matching titles</h2>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: '#9CA3AF' }}>
+              Try choosing another category or clearing your search.
+            </p>
+            <button
+              type="button"
+              className="ov-exp-btn-play"
+              style={{ flex: 'none', padding: '10px 20px', marginTop: '6px' }}
+              onClick={() => {
+                setSelectedCategory('All');
+                setSelectedGenre('All');
+                setSearchTerm('');
+              }}
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div className="ov-explorer-grid">
+            {filteredSeries.map((show) => {
+              const isSaved = savedSet.has(normalizeId(show.id));
+              return (
+                <article
+                  key={show.id}
+                  className="ov-explorer-card"
+                  onClick={() => onSelectShow(show)}
+                >
+                  <div className="ov-explorer-poster">
+                    <img src={show.backdrop} alt={show.title} />
+                    <div className="ov-explorer-badges">
+                      {show.isOriginal && <span className="ov-exp-badge-orig">ORIGINAL</span>}
+                      <span className="ov-exp-badge-hd">4K UHD</span>
+                    </div>
+                    {show.progress && (
+                      <div className="ov-exp-progress">
+                        <div className="ov-exp-progress-fill" style={{ width: `${show.progress}%` }} />
                       </div>
+                    )}
+                  </div>
 
-                      {/* Hover action overlay */}
-                      <div className="series-card-hover-overlay">
-                        <button
-                          type="button"
-                          className="btn-series-card-play"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onPlayShow(show);
-                          }}
-                          title={`Stream ${show.title}`}
-                          aria-label="Play Now"
-                        >
-                          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                            <polygon points="5 3 19 12 5 21 5 3" />
-                          </svg>
-                        </button>
-
-                        <button
-                          type="button"
-                          className={`btn-series-card-list ${isSaved ? 'in-list' : ''}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleMyList(show.id);
-                          }}
-                          title={isSaved ? 'Remove from My List' : 'Add to My List'}
-                          aria-label="Toggle My List"
-                        >
-                          {isSaved ? (
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                          ) : (
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                              <line x1="12" y1="5" x2="12" y2="19" />
-                              <line x1="5" y1="12" x2="19" y2="12" />
-                            </svg>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          className="btn-series-card-info"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectShow(show);
-                          }}
-                          title="View Episodes & Details"
-                          aria-label="Details"
-                        >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                            <circle cx="12" cy="12" r="10" />
-                            <line x1="12" y1="16" x2="12" y2="12" />
-                            <line x1="12" y1="8" x2="12.01" y2="8" />
-                          </svg>
-                        </button>
-                      </div>
-
-                      {show.progress && (
-                        <div className="series-card-progress-bar">
-                          <div
-                            className="series-card-progress-fill"
-                            style={{ width: `${show.progress}%` }}
-                          />
-                        </div>
-                      )}
+                  <div className="ov-explorer-card-body">
+                    <div className="ov-explorer-card-top">
+                      <h3 className="ov-explorer-card-title">{show.title}</h3>
+                      <span className="ov-explorer-match">{show.matchScore}% Match</span>
                     </div>
 
-                    <div className="series-card-info">
-                      <div className="series-card-title-row">
-                        <h3 className="series-card-title">{show.title}</h3>
-                        <span className="series-card-match">{show.matchScore}%</span>
-                      </div>
+                    <div className="ov-explorer-meta">
+                      <span>{show.maturity}</span>
+                      <span>&bull;</span>
+                      <span>{show.durationOrSeasons}</span>
+                      <span>&bull;</span>
+                      <span>Dolby 5.1</span>
+                    </div>
 
-                      <div className="series-card-meta-line">
-                        <span className="series-card-maturity">{show.maturity}</span>
-                        <span className="series-card-seasons">{show.durationOrSeasons}</span>
-                        <span className="series-card-audio">Dolby 5.1</span>
-                      </div>
+                    <p className="ov-explorer-desc">{show.description}</p>
 
-                      <p className="series-card-desc">{show.description}</p>
+                    <div className="ov-explorer-genres">
+                      {show.genres.slice(0, 3).map((g) => (
+                        <span key={g} className="ov-explorer-genre-tag">
+                          {g}
+                        </span>
+                      ))}
+                    </div>
 
-                      <div className="series-card-genre-tags">
-                        {show.genres.slice(0, 3).map((g) => (
-                          <span key={g} className="series-genre-tag">
-                            {g}
-                          </span>
-                        ))}
-                      </div>
+                    <div className="ov-explorer-actions">
+                      <button
+                        type="button"
+                        className="ov-exp-btn-play"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPlayShow(show);
+                        }}
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                          <polygon points="5 3 19 12 5 21 5 3" />
+                        </svg>
+                        <span>Watch</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        className={`ov-exp-btn-sec ${isSaved ? 'in-list' : ''}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onToggleMyList(show.id);
+                        }}
+                      >
+                        {isSaved ? '✓ Saved' : '+ My List'}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="ov-exp-btn-sec"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectShow(show);
+                        }}
+                      >
+                        Info
+                      </button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
