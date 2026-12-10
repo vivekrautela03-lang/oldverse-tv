@@ -137,22 +137,27 @@ export const AllSeriesExplorer: React.FC<AllSeriesExplorerProps> = ({
       });
   }, [uniqueSeries, selectedCategory, selectedGenre, searchTerm, sortBy]);
 
+  const spotlight = useMemo(() => {
+    if (searchTerm.trim() || filteredSeries.length === 0) return null;
+    return filteredSeries[0];
+  }, [filteredSeries, searchTerm]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="ov-explorer-overlay" role="dialog" aria-modal="true" aria-label="All Oldverse Series Catalog">
-      {/* Top Header */}
+    <div className="ov-explorer-overlay" role="dialog" aria-modal="true" aria-label="Oldverse Catalog">
+      {/* Prime-Style Sticky Top Header */}
       <header className="ov-explorer-header">
         <div className="ov-explorer-left">
-          <button type="button" className="ov-explorer-back" onClick={onClose}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <line x1="19" y1="12" x2="5" y2="12" />
-              <polyline points="12 19 5 12 12 5" />
+          <button type="button" className="ov-explorer-back" onClick={onClose} aria-label="Go back">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+              <polyline points="15 18 9 12 15 6" />
             </svg>
             <span>Back</span>
           </button>
 
           <div className="ov-explorer-title-wrap">
+            <span className="ov-explorer-brand-dot" aria-hidden="true" />
             <h1 className="ov-explorer-heading">Oldverse Catalog</h1>
             <span className="ov-explorer-count">
               {filteredSeries.length} {filteredSeries.length === 1 ? 'Title' : 'Titles'}
@@ -168,7 +173,7 @@ export const AllSeriesExplorer: React.FC<AllSeriesExplorerProps> = ({
             </svg>
             <input
               type="text"
-              placeholder="Search titles or genres..."
+              placeholder="Search titles, genres..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="ov-explorer-search-input"
@@ -185,6 +190,21 @@ export const AllSeriesExplorer: React.FC<AllSeriesExplorerProps> = ({
             )}
           </div>
 
+          {genres.length > 1 && (
+            <select
+              value={selectedGenre}
+              onChange={(e) => setSelectedGenre(e.target.value)}
+              className="ov-explorer-sort"
+              aria-label="Filter by genre"
+            >
+              {genres.map((g) => (
+                <option key={g} value={g}>
+                  {g === 'All' ? 'All Genres' : g}
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'match' | 'title')}
@@ -195,13 +215,13 @@ export const AllSeriesExplorer: React.FC<AllSeriesExplorerProps> = ({
             <option value="title">A – Z</option>
           </select>
 
-          <button type="button" className="ov-explorer-close" onClick={onClose} aria-label="Close">
+          <button type="button" className="ov-explorer-close" onClick={onClose} aria-label="Close catalog">
             &times;
           </button>
         </div>
       </header>
 
-      {/* Category & Genre Pills */}
+      {/* Single Clean Prime-Style Category Filter Strip */}
       <div className="ov-explorer-filters">
         <div className="ov-explorer-pill-group" role="tablist" aria-label="Categories">
           {categories.map((cat) => (
@@ -217,136 +237,233 @@ export const AllSeriesExplorer: React.FC<AllSeriesExplorerProps> = ({
             </button>
           ))}
         </div>
-
-        {genres.length > 1 && (
-          <div className="ov-explorer-pill-group" role="tablist" aria-label="Genres">
-            {genres.map((g) => (
-              <button
-                key={g}
-                type="button"
-                role="tab"
-                aria-selected={selectedGenre === g}
-                className={`ov-explorer-pill ${selectedGenre === g ? 'active' : ''}`}
-                onClick={() => setSelectedGenre(g)}
-              >
-                {g}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* Catalog Grid */}
+      {/* Scrollable Prime-Style Content Canvas */}
       <div className="ov-explorer-body">
-        {filteredSeries.length === 0 ? (
-          <div className="ov-explorer-empty">
-            <h2 style={{ margin: 0, fontSize: '1.1rem', color: '#FFFFFF' }}>No matching titles</h2>
-            <p style={{ margin: 0, fontSize: '0.86rem', color: '#9CA3AF' }}>
-              Try choosing another category or clearing your search.
-            </p>
-            <button
-              type="button"
-              className="ov-exp-btn-play"
-              style={{ flex: 'none', padding: '10px 20px', marginTop: '6px' }}
-              onClick={() => {
-                setSelectedCategory('All');
-                setSelectedGenre('All');
-                setSearchTerm('');
-              }}
+        <div className="ov-explorer-inner">
+          {/* Prime Video–Style Featured Spotlight Banner */}
+          {spotlight && (
+            <section
+              className="ov-exp-spotlight"
+              onClick={() => onSelectShow(spotlight)}
+              aria-label={`Featured: ${spotlight.title}`}
             >
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          <div className="ov-explorer-grid">
-            {filteredSeries.map((show) => {
-              const isSaved = savedSet.has(normalizeId(show.id));
-              return (
-                <article
-                  key={show.id}
-                  className="ov-explorer-card"
-                  onClick={() => onSelectShow(show)}
+              <img src={spotlight.backdrop} alt={spotlight.title} className="ov-exp-spotlight-img" />
+              <div className="ov-exp-spotlight-vignette" />
+              <div className="ov-exp-spotlight-content">
+                <div className="ov-exp-spotlight-badges">
+                  <span className="ov-exp-badge-orig">
+                    {spotlight.isOriginal ? 'OLDVERSE ORIGINAL' : 'FEATURED'}
+                  </span>
+                  <span className="ov-exp-spotlight-meta">
+                    {spotlight.maturity} &bull; {spotlight.durationOrSeasons} &bull; 4K UHD
+                  </span>
+                </div>
+                <h2 className="ov-exp-spotlight-title">{spotlight.title}</h2>
+                <p className="ov-exp-spotlight-desc">{spotlight.description}</p>
+                <div className="ov-exp-spotlight-actions">
+                  <button
+                    type="button"
+                    className="ov-exp-spot-play"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPlayShow(spotlight);
+                    }}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="5 3 19 12 5 21 5 3" />
+                    </svg>
+                    <span>Watch Now</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`ov-exp-spot-sec ${savedSet.has(normalizeId(spotlight.id)) ? 'in-list' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleMyList(spotlight.id);
+                    }}
+                  >
+                    {savedSet.has(normalizeId(spotlight.id)) ? '✓ In My List' : '+ My List'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="ov-exp-spot-sec"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectShow(spotlight);
+                    }}
+                  >
+                    Details
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* Section Heading */}
+          {filteredSeries.length > 0 && (
+            <div className="ov-exp-section-head">
+              <h2 className="ov-exp-section-title">
+                {selectedCategory === 'All' ? 'All Titles on Oldverse TV' : `${selectedCategory} on Oldverse TV`}
+              </h2>
+              {selectedGenre !== 'All' && (
+                <button
+                  type="button"
+                  className="ov-exp-reset-chip"
+                  onClick={() => setSelectedGenre('All')}
                 >
-                  <div className="ov-explorer-poster">
-                    <img src={show.backdrop} alt={show.title} />
-                    <div className="ov-explorer-badges">
-                      {show.isOriginal && <span className="ov-exp-badge-orig">ORIGINAL</span>}
-                      <span className="ov-exp-badge-hd">4K UHD</span>
-                    </div>
-                    {show.progress && (
-                      <div className="ov-exp-progress">
-                        <div className="ov-exp-progress-fill" style={{ width: `${show.progress}%` }} />
+                  Genre: {selectedGenre} &times;
+                </button>
+              )}
+            </div>
+          )}
+
+          {filteredSeries.length === 0 ? (
+            <div className="ov-explorer-empty">
+              <h2 className="ov-explorer-empty-title">No matching titles</h2>
+              <p className="ov-explorer-empty-sub">
+                Try choosing another category, genre, or clearing your search.
+              </p>
+              <button
+                type="button"
+                className="ov-exp-spot-play"
+                onClick={() => {
+                  setSelectedCategory('All');
+                  setSelectedGenre('All');
+                  setSearchTerm('');
+                }}
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <div className="ov-explorer-grid">
+              {filteredSeries.map((show) => {
+                const isSaved = savedSet.has(normalizeId(show.id));
+                return (
+                  <article
+                    key={show.id}
+                    className="ov-explorer-card"
+                    onClick={() => onSelectShow(show)}
+                  >
+                    <div className="ov-explorer-poster">
+                      <img src={show.backdrop} alt={show.title} loading="lazy" />
+                      <div className="ov-explorer-poster-vignette" />
+
+                      <div className="ov-explorer-badges">
+                        {show.isOriginal && <span className="ov-exp-badge-orig">ORIGINAL</span>}
+                        <span className="ov-exp-badge-hd">4K UHD</span>
                       </div>
-                    )}
-                  </div>
 
-                  <div className="ov-explorer-card-body">
-                    <div className="ov-explorer-card-top">
-                      <h3 className="ov-explorer-card-title">{show.title}</h3>
-                      <span className="ov-explorer-match">{show.matchScore}% Match</span>
-                    </div>
-
-                    <div className="ov-explorer-meta">
-                      <span>{show.maturity}</span>
-                      <span>&bull;</span>
-                      <span>{show.durationOrSeasons}</span>
-                      <span>&bull;</span>
-                      <span>Dolby 5.1</span>
-                    </div>
-
-                    <p className="ov-explorer-desc">{show.description}</p>
-
-                    <div className="ov-explorer-genres">
-                      {show.genres.slice(0, 3).map((g) => (
-                        <span key={g} className="ov-explorer-genre-tag">
-                          {g}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="ov-explorer-actions">
+                      {/* Prime-style hover Play circle */}
                       <button
                         type="button"
-                        className="ov-exp-btn-play"
+                        className="ov-explorer-play-fab"
+                        aria-label={`Play ${show.title}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           onPlayShow(show);
                         }}
                       >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                          <polygon points="5 3 19 12 5 21 5 3" />
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                          <polygon points="6 4 20 12 6 20 6 4" />
                         </svg>
-                        <span>Watch</span>
                       </button>
 
-                      <button
-                        type="button"
-                        className={`ov-exp-btn-sec ${isSaved ? 'in-list' : ''}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleMyList(show.id);
-                        }}
-                      >
-                        {isSaved ? '✓ Saved' : '+ My List'}
-                      </button>
-
-                      <button
-                        type="button"
-                        className="ov-exp-btn-sec"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectShow(show);
-                        }}
-                      >
-                        Info
-                      </button>
+                      {show.progress && (
+                        <div className="ov-exp-progress">
+                          <div className="ov-exp-progress-fill" style={{ width: `${show.progress}%` }} />
+                        </div>
+                      )}
                     </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
+
+                    <div className="ov-explorer-card-body">
+                      <div className="ov-explorer-card-top">
+                        <h3 className="ov-explorer-card-title">{show.title}</h3>
+                        <span className="ov-explorer-match">{show.matchScore}%</span>
+                      </div>
+
+                      <div className="ov-explorer-meta">
+                        <span className="ov-exp-rating-chip">{show.maturity}</span>
+                        <span>{show.durationOrSeasons}</span>
+                        <span>&bull;</span>
+                        <span>Dolby 5.1</span>
+                      </div>
+
+                      <p className="ov-explorer-desc">{show.description}</p>
+
+                      <div className="ov-explorer-genres">
+                        {show.genres.slice(0, 3).map((g) => (
+                          <span key={g} className="ov-explorer-genre-tag">
+                            {g}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className="ov-explorer-actions">
+                        <button
+                          type="button"
+                          className="ov-exp-btn-play"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onPlayShow(show);
+                          }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                            <polygon points="5 3 19 12 5 21 5 3" />
+                          </svg>
+                          <span>Watch</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className={`ov-exp-btn-icon ${isSaved ? 'in-list' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleMyList(show.id);
+                          }}
+                          title={isSaved ? 'Remove from My List' : 'Add to My List'}
+                          aria-label={isSaved ? 'Remove from My List' : 'Add to My List'}
+                        >
+                          {isSaved ? (
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          ) : (
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                              <line x1="12" y1="5" x2="12" y2="19" />
+                              <line x1="5" y1="12" x2="19" y2="12" />
+                            </svg>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="ov-exp-btn-icon"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectShow(show);
+                          }}
+                          title={`More details about ${show.title}`}
+                          aria-label={`Details for ${show.title}`}
+                        >
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="12" y1="16" x2="12" y2="12" />
+                            <line x1="12" y1="8" x2="12.01" y2="8" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
