@@ -11,6 +11,7 @@ import { LoginForm } from '../components/LoginForm';
 import { SignupForm } from '../components/SignupForm';
 import { ForgotPasswordModal } from '../components/ForgotPasswordModal';
 import { Toast, ToastProps } from '../components/Toast';
+import { AuthCardSkeleton } from '../components/OTVSkeleton';
 
 export default function AuthPage() {
   const router = useRouter();
@@ -81,8 +82,10 @@ export default function AuthPage() {
 
       <main className="main-content">
         <div className="auth-card" id="auth-card">
-          {/* If already authenticated, show welcoming active session card */}
-          {isAuthenticated && user ? (
+          {/* Skeleton while checking existing session cookie on refresh */}
+          {isLoading ? (
+            <AuthCardSkeleton />
+          ) : isAuthenticated && user ? (
             <div style={{ textAlign: 'center', padding: '30px 0', animation: 'fadeIn 0.3s ease' }}>
               <div
                 style={{

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
 import { AccountModal } from '../../components/AccountModal';
 import { CookiePreferencesModal } from '../../components/CookiePreferencesModal';
+import { AccountSkeleton } from '../../components/OTVSkeleton';
 
 export default function AccountPage() {
   const { user, isLoading, isAuthenticated } = useAuth();
@@ -19,33 +20,7 @@ export default function AccountPage() {
   }, [isLoading, isAuthenticated, router]);
 
   if (isLoading) {
-    return (
-      <div
-        style={{
-          minHeight: '100vh',
-          backgroundColor: '#09090C',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          color: '#FFFFFF'
-        }}
-      >
-        <div style={{ textAlign: 'center' }}>
-          <div
-            style={{
-              width: '40px',
-              height: '40px',
-              border: '3px solid rgba(229, 9, 20, 0.2)',
-              borderTopColor: '#E50914',
-              borderRadius: '50%',
-              animation: 'spin 0.8s linear infinite',
-              margin: '0 auto 16px'
-            }}
-          />
-          <p style={{ color: '#A1A1AA', fontSize: '0.9rem' }}>Loading your Oldverse account...</p>
-        </div>
-      </div>
-    );
+    return <AccountSkeleton />;
   }
 
   if (!user) {

@@ -1,0 +1,429 @@
+/* ============================================================================
+   THEOLDVERSE OTT — SHIMMER SKELETON LOADING SYSTEM
+   Prime Video / Netflix–Grade Skeleton Architecture in Oldverse Obsidian Theme
+   ============================================================================ */
+
+@keyframes ovSkeletonShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.ov-skel {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.095) 25%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.095) 75%,
+    rgba(255, 255, 255, 0.045) 100%
+  );
+  background-size: 200% 100%;
+  animation: ovSkeletonShimmer 1.55s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+.ov-skel-light {
+  background: linear-gradient(
+    90deg,
+    #f1f1f4 0%,
+    #e5e5ea 25%,
+    #dcdce2 50%,
+    #e5e5ea 75%,
+    #f1f1f4 100%
+  );
+  background-size: 200% 100%;
+  animation: ovSkeletonShimmer 1.4s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+.ov-skel-pill {
+  border-radius: 999px;
+}
+
+.ov-skel-circle {
+  border-radius: 50%;
+}
+
+/* ============================================================================
+   1. HOME / OTT STREAMING SKELETON
+   ============================================================================ */
+.ov-skel-home {
+  min-height: 100vh;
+  background: #08080a;
+  color: #ffffff;
+  overflow-x: hidden;
+  padding-bottom: 92px;
+}
+
+.ov-skel-navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 68px;
+  padding: 0 4%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(8, 8, 10, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  z-index: 40;
+}
+
+.ov-skel-nav-left {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.ov-skel-logo {
+  width: 126px;
+  height: 30px;
+  border-radius: 6px;
+}
+
+.ov-skel-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.ov-skel-nav-item {
+  width: 62px;
+  height: 14px;
+}
+
+.ov-skel-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ov-skel-search {
+  width: 190px;
+  height: 34px;
+}
+
+.ov-skel-avatar {
+  width: 34px;
+  height: 34px;
+}
+
+/* Hero Billboard Skeleton */
+.ov-skel-hero {
+  position: relative;
+  width: 100%;
+  min-height: 70vh;
+  padding: 120px 4% 52px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: radial-gradient(ellipse at 65% 28%, rgba(229, 9, 20, 0.09) 0%, #0d0d12 52%, #08080a 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.ov-skel-hero-content {
+  max-width: 580px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ov-skel-kicker {
+  width: 165px;
+  height: 22px;
+}
+
+.ov-skel-hero-title {
+  width: 78%;
+  height: 46px;
+  border-radius: 10px;
+}
+
+.ov-skel-hero-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ov-skel-meta-chip {
+  width: 68px;
+  height: 20px;
+}
+
+.ov-skel-desc-1 {
+  width: 96%;
+  height: 14px;
+}
+
+.ov-skel-desc-2 {
+  width: 74%;
+  height: 14px;
+}
+
+.ov-skel-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.ov-skel-btn-primary {
+  width: 148px;
+  height: 44px;
+  border-radius: 8px;
+}
+
+.ov-skel-btn-secondary {
+  width: 118px;
+  height: 44px;
+  border-radius: 8px;
+}
+
+.ov-skel-btn-circle {
+  width: 44px;
+  height: 44px;
+}
+
+.ov-skel-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.ov-skel-dot {
+  width: 8px;
+  height: 8px;
+}
+
+.ov-skel-dot.wide {
+  width: 26px;
+}
+
+/* Rows Skeleton */
+.ov-skel-rows {
+  padding: 26px 4% 0;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.ov-skel-row {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ov-skel-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ov-skel-row-title {
+  width: 210px;
+  height: 20px;
+}
+
+.ov-skel-row-more {
+  width: 72px;
+  height: 14px;
+}
+
+.ov-skel-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ov-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ov-skel-poster {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.ov-skel-card-title {
+  width: 68%;
+  height: 14px;
+}
+
+.ov-skel-card-sub {
+  width: 45%;
+  height: 11px;
+}
+
+/* Mobile Bottom Nav Skeleton */
+.ov-skel-mobile-nav {
+  display: none;
+}
+
+/* ============================================================================
+   2. ACCOUNT PAGE SKELETON
+   ============================================================================ */
+.ov-skel-account {
+  min-height: 100vh;
+  background: radial-gradient(circle at top center, rgba(229, 9, 20, 0.08) 0%, #08080a 44%);
+  background-color: #08080a;
+  padding-bottom: 64px;
+}
+
+.ov-skel-account-header {
+  height: 64px;
+  padding: 0 28px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(11, 11, 15, 0.9);
+}
+
+.ov-skel-account-inner {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.ov-skel-profile-banner {
+  padding: 24px;
+  border-radius: 16px;
+  background: #111115;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.ov-skel-profile-avatar {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+}
+
+.ov-skel-account-tabs {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+}
+
+.ov-skel-tab-pill {
+  width: 118px;
+  height: 36px;
+  flex-shrink: 0;
+}
+
+.ov-skel-account-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.ov-skel-panel {
+  padding: 22px;
+  border-radius: 14px;
+  background: #111115;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ============================================================================
+   3. AUTH CARD SKELETON (Light Editorial Card)
+   ============================================================================ */
+.ov-skel-auth-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 6px 0;
+}
+
+/* ============================================================================
+   RESPONSIVE BREAKPOINTS
+   ============================================================================ */
+@media (max-width: 1024px) {
+  .ov-skel-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .ov-skel-navbar {
+    height: 58px;
+    padding: 0 14px;
+  }
+
+  .ov-skel-nav-links,
+  .ov-skel-search {
+    display: none;
+  }
+
+  .ov-skel-logo {
+    width: 106px;
+    height: 26px;
+  }
+
+  .ov-skel-hero {
+    min-height: 54vh;
+    padding: 84px 14px 28px;
+  }
+
+  .ov-skel-hero-title {
+    width: 88%;
+    height: 34px;
+  }
+
+  .ov-skel-rows {
+    padding: 18px 14px 0;
+    gap: 24px;
+  }
+
+  .ov-skel-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .ov-skel-account-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ov-skel-mobile-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 62px;
+    padding: 8px 14px;
+    background: rgba(10, 10, 14, 0.96);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    z-index: 45;
+  }
+
+  .ov-skel-mob-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+}

@@ -14,6 +14,7 @@ import { CookiePreferencesModal } from '../../components/CookiePreferencesModal'
 import { AccountModal, AvatarFigure, resolveAvatarPreset } from '../../components/AccountModal';
 import { SpotifyMusicView } from '../../components/SpotifyMusicView';
 import { CategoryScreenView } from '../../components/CategoryScreenView';
+import { HomeSkeleton } from '../../components/OTVSkeleton';
 import dynamic from 'next/dynamic';
 import { contentApi, playbackApi } from '../../lib/api';
 import '../../styles/mobile-prime-ott.css';
@@ -1015,34 +1016,7 @@ export default function HomePage() {
   }, [isAuthenticated, allCatalogShows]);
 
   if (isLoading) {
-    return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '18px',
-          backgroundColor: '#0A0A0B'
-        }}
-      >
-        <div
-          className="btn-spinner"
-          style={{
-            display: 'block',
-            width: '44px',
-            height: '44px',
-            borderWidth: '3.5px',
-            borderTopColor: '#FFFFFF',
-            borderColor: '#27272A'
-          }}
-        />
-        <p style={{ color: '#A1A1AA', fontSize: '0.95rem', fontWeight: 600, letterSpacing: '1px' }}>
-          LOADING THEOLDVERSE TV...
-        </p>
-      </div>
-    );
+    return <HomeSkeleton />;
   }
 
   if (!isAuthenticated || !user) {
