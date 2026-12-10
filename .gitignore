@@ -34,6 +34,16 @@ uploads/hls/*
 uploads/thumbnails/*
 !uploads/**/.gitkeep
 
+# Capacitor Mobile Build Caches (keep native project configs, ignore build outputs)
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/app/build/
+mobile/android/build/
+mobile/android/capacitor-cordova-android-plugins/build/
+mobile/ios/App/Pods/
+mobile/ios/App/build/
+mobile/ios/DerivedData/
+
 # IDE & OS
 .vscode/
 .idea/

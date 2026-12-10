@@ -1,14 +1,37 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import React from 'react';
 import '../styles/globals.css';
 import 'video.js/dist/video-js.css';
 import { AuthProvider } from '../context/AuthContext';
 import { LuminousBackground } from '../components/LuminousBackground';
 import { NetflixSplash } from '../components/NetflixSplash';
+import { InstallAppPopup } from '../components/InstallAppPopup';
+import { NativeMobileBridge } from '../components/NativeMobileBridge';
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: 'cover',
+  themeColor: '#08080A'
+};
 
 export const metadata: Metadata = {
   title: 'TheOldverse OTT - Stream Movies & Series',
-  description: 'Production-ready streaming platform with custom authentication system, Argon2id encryption, and server-side sessions.'
+  description: 'Stream Oldverse Originals, web series, movies, and cinema in 4K UHD — by TheOldverse Productions.',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Oldverse TV'
+  },
+  icons: {
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' }
+    ],
+    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }]
+  }
 };
 
 export default function RootLayout({
@@ -30,6 +53,8 @@ export default function RootLayout({
         <AuthProvider>
           <NetflixSplash />
           <LuminousBackground />
+          <NativeMobileBridge />
+          <InstallAppPopup />
           {children}
         </AuthProvider>
       </body>

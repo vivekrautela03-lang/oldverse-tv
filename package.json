@@ -27,7 +27,14 @@
     "test": "npm --prefix backend run test",
     "test:worker": "npm --prefix worker run test",
     "prisma:generate": "npm --prefix backend run prisma:generate",
-    "prisma:migrate": "npm --prefix backend run prisma:migrate"
+    "prisma:migrate": "npm --prefix backend run prisma:migrate",
+    "mobile:build": "npm --prefix mobile run prepare:web && npm --prefix mobile run sync",
+    "mobile:sync": "npm --prefix mobile run sync",
+    "mobile:android": "npm --prefix mobile run open:android",
+    "mobile:ios": "npm --prefix mobile run open:ios",
+    "mobile:apk:debug": "npm --prefix mobile run build:apk:debug",
+    "mobile:apk:release": "npm --prefix mobile run build:apk:release",
+    "mobile:aab:release": "npm --prefix mobile run build:aab:release"
   },
   "keywords": [
     "ott",

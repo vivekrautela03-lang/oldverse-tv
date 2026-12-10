@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#08080A" />
+    <title>Oldverse TV</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        min-height: 100vh;
+        background: radial-gradient(ellipse at 50% 20%, rgba(229, 9, 20, 0.14) 0%, #08080a 58%);
+        color: #f4f4f5;
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+      }
+      .card {
+        width: 100%;
+        max-width: 380px;
+        text-align: center;
+        padding: 36px 26px;
+        border-radius: 18px;
+        background: #111115;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      }
+      .logo {
+        width: 68px;
+        height: 68px;
+        object-fit: contain;
+        margin: 0 auto 18px;
+        display: block;
+      }
+      h1 {
+        font-size: 1.25rem;
+        font-weight: 800;
+        color: #ffffff;
+        margin-bottom: 10px;
+        letter-spacing: -0.02em;
+      }
+      p {
+        font-size: 0.88rem;
+        color: #a1a1aa;
+        line-height: 1.55;
+        margin-bottom: 24px;
+      }
+      .btn {
+        width: 100%;
+        padding: 13px 18px;
+        border-radius: 10px;
+        border: none;
+        background: #e50914;
+        color: #ffffff;
+        font-size: 0.9rem;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .btn:active { opacity: 0.88; }
+      .status {
+        margin-top: 14px;
+        font-size: 0.76rem;
+        color: #71717a;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img src="./tov-monogram-white.png" alt="Oldverse TV" class="logo" />
+      <h1>You're Offline</h1>
+      <p>
+        Oldverse TV needs an active internet connection to stream 4K originals, sync your watchlist, and resume playback.
+      </p>
+      <button class="btn" id="retryBtn" type="button">Reconnect to Oldverse TV</button>
+      <div class="status" id="statusText">Checking network status...</div>
+    </main>
+    <script>
+      const TARGET = 'https://oldverse-tv.vercel.app/home';
+      const statusEl = document.getElementById('statusText');
+      function tryReconnect() {
+        if (navigator.onLine) {
+          statusEl.textContent = 'Connection restored — opening Oldverse TV...';
+          window.location.replace(TARGET);
+        } else {
+          statusEl.textContent = 'Still offline. Please check Wi-Fi or mobile data.';
+        }
+      }
+      document.getElementById('retryBtn').addEventListener('click', tryReconnect);
+      window.addEventListener('online', tryReconnect);
+      if (navigator.onLine) {
+        statusEl.textContent = 'Ready to reconnect.';
+      } else {
+        statusEl.textContent = 'No internet connection detected.';
+      }
+    </script>
+  </body>
+</html>
